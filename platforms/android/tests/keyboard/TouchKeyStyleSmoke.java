@@ -127,11 +127,11 @@ public final class TouchKeyStyleSmoke {
     private static void twentySixKeyRows() {
         int layout = KeyboardLayout.STANDARD_TOUCH_LAYOUT;
         expect(layout, TouchKeyStyle.Row.STANDARD,
-            entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, SPACE, 4f, PERIOD, 1f, RETURN, 1.5f));
+            entries(LAYER, 1.5f, LANGUAGE, 1.125f, SYMBOL, 1.125f, SPACE, 2.625f, PERIOD, 1.125f, RETURN, 2.5f));
         expect(layout, TouchKeyStyle.Row.COMMA_PERIOD,
-            entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 3f, PERIOD, 1f, RETURN, 1.5f));
-        expect(layout, TouchKeyStyle.Row.LONG_SPACE, entries(LAYER, 1.5f, LANGUAGE, 1f, COMMA, 1f, SPACE, 5f, RETURN, 1.5f));
-        expect(layout, TouchKeyStyle.Row.EMOJI, entries(LAYER, 1.5f, LANGUAGE, 1f, EMOJI, 1f, SPACE, 4f, COMMA, 1f, RETURN, 1.5f));
+            entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 2.25f, PERIOD, 1f, RETURN, 2.25f));
+        expect(layout, TouchKeyStyle.Row.LONG_SPACE, entries(LAYER, 1.5f, LANGUAGE, 1.125f, COMMA, 1.125f, SPACE, 3.75f, RETURN, 2.5f));
+        expect(layout, TouchKeyStyle.Row.EMOJI, entries(LAYER, 1.5f, LANGUAGE, 1.125f, EMOJI, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f));
         check(row(layout, false, TouchKeyStyle.Row.STANDARD).equals(KeyboardActionRow.designEntries(layout, false)),
             "the standard style is today's row");
         check(row(layout, true, TouchKeyStyle.Row.STANDARD).equals(KeyboardActionRow.designEntries(layout, true)),
@@ -141,10 +141,10 @@ public final class TouchKeyStyleSmoke {
             "long_space is exactly the earlier Android long-space row");
         // 英文模式沿用中文方案的样式，但键面文字由英文分支绘制。
         check(KeyboardActionRow.designEntries(layout, false, false, false, true, TouchKeyStyle.Row.COMMA_PERIOD)
-                .equals(entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 3f, PERIOD, 1f, RETURN, 1.5f)),
+                .equals(entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 2.25f, PERIOD, 1f, RETURN, 2.25f)),
             "English 26 key keeps comma-period style");
         check(KeyboardActionRow.designEntries(layout, false, false, false, true, TouchKeyStyle.Row.EMOJI)
-                .equals(entries(LAYER, 1.5f, LANGUAGE, 1f, EMOJI, 1f, SPACE, 4f, COMMA, 1f, RETURN, 1.5f)),
+                .equals(entries(LAYER, 1.5f, LANGUAGE, 1.125f, EMOJI, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f)),
             "English 26 key keeps emoji style");
     }
 
@@ -681,21 +681,21 @@ public final class TouchKeyStyleSmoke {
 
         // 中文 26 键。
         expectLeft(standard, false, TouchKeyStyle.Row.STANDARD, false,
-            entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, SPACE, 4f, PERIOD, 1f, RETURN, 1.5f));
+            entries(LAYER, 1.5f, LANGUAGE, 1.125f, SYMBOL, 1.125f, SPACE, 2.625f, PERIOD, 1.125f, RETURN, 2.5f));
         expectLeft(standard, false, TouchKeyStyle.Row.COMMA_PERIOD, false,
-            entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 3f, PERIOD, 1f, RETURN, 1.5f));
+            entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 2.25f, PERIOD, 1f, RETURN, 2.25f));
         expectLeft(standard, false, TouchKeyStyle.Row.LONG_SPACE, false,
-            entries(LAYER, 1.5f, LANGUAGE, 1f, COMMA, 1f, SPACE, 5f, RETURN, 1.5f));
+            entries(LAYER, 1.5f, LANGUAGE, 1.125f, COMMA, 1.125f, SPACE, 3.75f, RETURN, 2.5f));
         expectLeft(standard, false, TouchKeyStyle.Row.EMOJI, false,
-            entries(LAYER, 1.5f, LANGUAGE, 1f, EMOJI, 1f, SPACE, 4f, COMMA, 1f, RETURN, 1.5f));
+            entries(LAYER, 1.5f, LANGUAGE, 1.125f, EMOJI, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f));
         expectLeft(standard, false, TouchKeyStyle.Row.STANDARD, true,
-            entries(SYMBOL, 1f, LAYER, 1.5f, LANGUAGE, 1f, SPACE, 4f, PERIOD, 1f, RETURN, 1.5f));
+            entries(SYMBOL, 1.125f, LAYER, 1.5f, LANGUAGE, 1.125f, SPACE, 2.625f, PERIOD, 1.125f, RETURN, 2.5f));
         expectLeft(standard, false, TouchKeyStyle.Row.COMMA_PERIOD, true,
-            entries(SYMBOL, 1f, LAYER, 1.5f, LANGUAGE, 1f, COMMA, 1f, SPACE, 3f, PERIOD, 1f, RETURN, 1.5f));
+            entries(SYMBOL, 1f, LAYER, 1.5f, LANGUAGE, 1f, COMMA, 1f, SPACE, 2.25f, PERIOD, 1f, RETURN, 2.25f));
         // 英文 26 键：中/英与中文 26 键停在同一格（第三格），切中/英时不跳。
         List<KeyboardActionRow.DesignEntry> english = KeyboardActionRow.designEntries(standard, false, false, false, true,
             TouchKeyStyle.Row.STANDARD, false, platform, true);
-        check(english.equals(entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, SPACE, 4f, PERIOD, 1f, RETURN, 1.5f)),
+        check(english.equals(entries(LAYER, 1.5f, LANGUAGE, 1.125f, SYMBOL, 1.125f, SPACE, 2.625f, PERIOD, 1.125f, RETURN, 2.5f)),
             "English 26 key keeps . against the space " + english);
         check(slots(english).indexOf(LANGUAGE) == slots(row(standard, false, TouchKeyStyle.Row.STANDARD, false, true)).indexOf(LANGUAGE),
             "中/英 sits in the same slot on the Chinese and English 26 key");
@@ -733,7 +733,9 @@ public final class TouchKeyStyleSmoke {
         expectNumbers(nine, TouchKeyStyle.NumberPadSpace.BEFORE_ZERO,
             entries(SYMBOL, S, LAYER, H, LANGUAGE, H, SPACE, fill(S, H, H, S) - H, zero, H, RETURN, S));
         // 借来的数字九宫格：返回 | 符 之后是中/英，与 26 键字母层的中/英同一格；14/18 键差一格（数字九宫格多一个 符）。
-        for (int layout : new int[] {standard, KeyboardLayout.HANDWRITING_LAYOUT, fourteen})
+        expectNumbers(standard, TouchKeyStyle.NumberPadSpace.AFTER_ZERO,
+            entries(LAYER, 1.5f, SYMBOL, 1.125f, LANGUAGE, 1.125f, zero, 2.625f, SPACE, 1.125f, RETURN, 2.5f));
+        for (int layout : new int[] {KeyboardLayout.HANDWRITING_LAYOUT, fourteen})
             expectNumbers(layout, TouchKeyStyle.NumberPadSpace.AFTER_ZERO,
                 entries(LAYER, 1.5f, SYMBOL, 1f, LANGUAGE, 1f, zero, 4f, SPACE, 1f, RETURN, 1.5f));
         check(slots(KeyboardActionRow.numberPadEntries(standard, false, false, TouchKeyStyle.Row.STANDARD, false, platform, true))
@@ -777,7 +779,7 @@ public final class TouchKeyStyleSmoke {
 
         // 本机「交换语言键与数字键」最后一步，按键对调：叠出百度「经典」的前三键 中英 | 符 | 123，26 键标准底行的句号仍紧挨空格左边。
         check(KeyboardActionRow.designEntries(standard, false, true, false, false, TouchKeyStyle.Row.STANDARD, false, platform, true)
-            .equals(entries(LANGUAGE, 1f, LAYER, 1.5f, SYMBOL, 1f, SPACE, 4f, PERIOD, 1f, RETURN, 1.5f)), "26 key left + swap");
+            .equals(entries(LANGUAGE, 1.125f, LAYER, 1.5f, SYMBOL, 1.125f, SPACE, 2.625f, PERIOD, 1.125f, RETURN, 2.5f)), "26 key left + swap");
         check(slots(KeyboardActionRow.designEntries(nine, false, true, false, false, TouchKeyStyle.Row.STANDARD, false, platform, true))
             .equals(List.of(SYMBOL, LANGUAGE, LAYER, SPACE, RETURN)), "nine key left + swap");
         check(slots(KeyboardActionRow.numberPadEntries(standard, false, true, TouchKeyStyle.Row.STANDARD, false, platform, true))

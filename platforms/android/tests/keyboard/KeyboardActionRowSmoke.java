@@ -473,11 +473,11 @@ public final class KeyboardActionRowSmoke {
                 int space = designSlots(layout, globe, false).indexOf(KeyboardActionRow.DesignSlot.SPACE);
                 check(row.get(space - 1).slot() == KeyboardActionRow.DesignSlot.SYMBOL_PANEL
                         && row.get(space + 1).equals(new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.PERIOD,
-                            KeyboardActionRow.DESIGN_PUNCTUATION_WEIGHT)),
+                            KeyboardActionRow.BAIDU_KEY_WEIGHT)),
                     "百度底行：符在空格左边、句号在空格右边");
-                check(row.get(space).weight() == (globe ? 3f : 4f) && Math.abs(total(row) - KeyboardActionRow.ROW_SHARES) < 1e-6,
-                    "空格占一行 10 份里剩下的：4 份，有地球键时 3 份");
-                // 整行总份额与不放句号的表情键样式（空格 4 份）相同，所以 123、符、逗号、中/英、回车的宽度没有变。
+                check(row.get(space).weight() == (globe ? 1.625f : 2.625f) && Math.abs(total(row) - KeyboardActionRow.ROW_SHARES) < 1e-6,
+                    "百度比例空格 2.625 份，有地球键时 1.625 份");
+                // 整行总份额与表情键样式相同，两者空格同为 2.625 份、回车同为 2.5 份。
                 List<KeyboardActionRow.DesignEntry> emoji = KeyboardActionRow.designEntries(layout, globe, false, false, false,
                     TouchKeyStyle.Row.EMOJI);
                 float total = 0, emojiTotal = 0;
@@ -486,13 +486,13 @@ public final class KeyboardActionRowSmoke {
                 check(Math.abs(total - emojiTotal) < 1e-6, "标准底行的总份额不因句号改变");
                 for (KeyboardActionRow.DesignEntry entry : row) {
                     float expected = switch (entry.slot()) {
-                        case LAYER -> KeyboardActionRow.DESIGN_LAYER_WEIGHT;
+                        case LAYER -> KeyboardActionRow.BAIDU_LAYER_WEIGHT;
                         case GLOBE -> KeyboardActionRow.DESIGN_GLOBE_WEIGHT;
-                        case SYMBOL_PANEL -> KeyboardActionRow.DESIGN_SYMBOL_PANEL_WEIGHT;
-                        case PERIOD, COMMA -> KeyboardActionRow.DESIGN_PUNCTUATION_WEIGHT;
-                        case SPACE -> globe ? 3f : 4f;
-                        case LANGUAGE -> KeyboardActionRow.DESIGN_LANGUAGE_WEIGHT;
-                        case RETURN -> KeyboardActionRow.DESIGN_RETURN_WEIGHT;
+                        case SYMBOL_PANEL -> KeyboardActionRow.BAIDU_KEY_WEIGHT;
+                        case PERIOD, COMMA -> KeyboardActionRow.BAIDU_KEY_WEIGHT;
+                        case SPACE -> globe ? 1.625f : 2.625f;
+                        case LANGUAGE -> KeyboardActionRow.BAIDU_KEY_WEIGHT;
+                        case RETURN -> KeyboardActionRow.BAIDU_RETURN_WEIGHT;
                         default -> throw new AssertionError("unexpected key on the standard row: " + entry.slot());
                     };
                     check(entry.weight() == expected, "标准底行其余键的份额不变：" + entry.slot());
@@ -509,7 +509,7 @@ public final class KeyboardActionRowSmoke {
                             .noneMatch(entry -> entry.slot() == KeyboardActionRow.DesignSlot.PERIOD),
                         style + " 样式不放句号键");
                 check(emoji.stream().filter(entry -> entry.slot() == KeyboardActionRow.DesignSlot.SPACE).findFirst()
-                        .orElseThrow().weight() == (globe ? 3f : 4f), "表情键样式的空格 4 份，有地球键时 3 份");
+                        .orElseThrow().weight() == (globe ? 1.625f : 2.625f), "表情键样式空格同为百度比例 2.625 份，有地球键时 1.625 份");
             }
         }
         // 数字九宫格不因字母层多了句号而变：仍是 返回 | 符 | 0 | 中 | 回车，没有逗号句号。
@@ -538,15 +538,15 @@ public final class KeyboardActionRowSmoke {
             for (KeyboardActionRow.DesignEntry entry : english) {
                 englishTotal += entry.weight();
                 float weight = switch (entry.slot()) {
-                    case PERIOD -> KeyboardActionRow.DESIGN_PUNCTUATION_WEIGHT;
-                    case SPACE -> globe ? 3f : 4f;
+                    case PERIOD -> KeyboardActionRow.BAIDU_KEY_WEIGHT;
+                    case SPACE -> globe ? 1.625f : 2.625f;
                     default -> chinese.stream().filter(other -> other.slot() == entry.slot())
                         .findFirst().orElseThrow().weight();
                 };
                 check(entry.weight() == weight, "英文底行其余键与中文同宽：" + entry.slot());
             }
             check(Math.abs(chineseTotal - englishTotal) < 1e-6, "句点那一份从空格让出，整行份额不变");
-            check(spaceOf(english) == (globe ? 3f : 4f), "英文空格 4 份，有地球键时 3 份");
+            check(spaceOf(english) == (globe ? 1.625f : 2.625f), "英文空格百度比例 2.625 份，有地球键时 1.625 份");
         }
         // 交换语言键与数字键时，句点和逗号仍贴着空格。
         check(KeyboardActionRow.designEntries(KeyboardLayout.STANDARD_TOUCH_LAYOUT, false, true, false, true).stream()
@@ -588,13 +588,13 @@ public final class KeyboardActionRowSmoke {
             check(!KeyboardActionRow.numberPadLayerFirst(layout), "layout " + layout + " keeps the nine-key order");
         // 全拼 26 键进数字层：返回 | 符 | 0 | 中 | 回车，正是字母层 123 | 符 的位置。
         check(KeyboardActionRow.numberPadEntries(KeyboardLayout.STANDARD_TOUCH_LAYOUT, false, false, standard).equals(List.of(
-                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DESIGN_LAYER_WEIGHT),
+                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.BAIDU_LAYER_WEIGHT),
                 new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.SYMBOL_PANEL,
-                    KeyboardActionRow.DESIGN_SYMBOL_PANEL_WEIGHT),
-                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.SPACE, 4f),
-                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.ZERO, 1f),
-                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LANGUAGE, KeyboardActionRow.DESIGN_LANGUAGE_WEIGHT),
-                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.RETURN, KeyboardActionRow.DESIGN_RETURN_WEIGHT))),
+                    KeyboardActionRow.BAIDU_KEY_WEIGHT),
+                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.SPACE, 2.625f),
+                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.ZERO, KeyboardActionRow.BAIDU_KEY_WEIGHT),
+                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LANGUAGE, KeyboardActionRow.BAIDU_KEY_WEIGHT),
+                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.RETURN, KeyboardActionRow.BAIDU_RETURN_WEIGHT))),
             "26-key number pad: back | 符 | space | 0 | 中 | return");
         for (boolean globe : new boolean[] {false, true}) {
             for (boolean swap : new boolean[] {false, true}) {
@@ -625,10 +625,17 @@ public final class KeyboardActionRowSmoke {
                         KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, globe, swap, true);
                     check(pad.size() == nine.size() && Math.abs(total(pad) - KeyboardActionRow.ROW_SHARES) < 1e-4,
                         "same keys as the nine-key pad, laid out in the letter row's shares (10 in all): " + label);
-                    for (KeyboardActionRow.DesignEntry entry : pad)
-                        if (entry.slot() == KeyboardActionRow.DesignSlot.LAYER || entry.slot() == KeyboardActionRow.DesignSlot.RETURN)
-                            check(entry.weight() == KeyboardActionRow.DESIGN_LAYER_WEIGHT,
-                                "返回 stays in the 123 cell and return under ⌫ (1.5 shares): " + label);
+                    boolean baiduPad = KeyboardActionRow.usesCommaSecondaryPeriod(layout);
+                    for (KeyboardActionRow.DesignEntry entry : pad) {
+                        if (entry.slot() == KeyboardActionRow.DesignSlot.LAYER)
+                            check(entry.weight() == (baiduPad ? KeyboardActionRow.BAIDU_LAYER_WEIGHT
+                                    : KeyboardActionRow.DESIGN_LAYER_WEIGHT),
+                                "返回 stays in the 123 cell: " + label);
+                        if (entry.slot() == KeyboardActionRow.DesignSlot.RETURN)
+                            check(entry.weight() == (baiduPad ? KeyboardActionRow.BAIDU_RETURN_WEIGHT
+                                    : KeyboardActionRow.DESIGN_RETURN_WEIGHT),
+                                "return keeps its letter-row width: " + label);
+                    }
                 }
                 // 拼音九键一族不变：符 | 九键 |（地球）| 0 | 中/英 | 回车（#9113）。
                 for (int layout : new int[] {KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, KeyboardLayout.STROKE_LAYOUT,

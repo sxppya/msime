@@ -244,11 +244,11 @@ public final class KeyboardLayout {
     /** 第三行两端（`#+=` / `123` 与 ⌫）的宽度份额，与字母层的 ⇧ ⌫ 相同。 */
     public static final float LAYER_EDGE_WEIGHT = KeyboardActionRow.DESIGN_LETTER_EDGE_WEIGHT;
     /**
-     * 层底行的宽度份额，与字母层底行同一套（{@link KeyboardActionRow#ROW_SHARES}）：返回与 123 同一格（1.5）、表情 / 符号 1、中英文标点 1、回车 1.5（在 ⌫ 下面），空格占剩下的，一行合计 10。
+     * 层底行的宽度份额，与字母层底行同一套（{@link KeyboardActionRow#ROW_SHARES}）：返回与 123 同一格（1.5）、表情 / 符号 1.125、中英文标点 1.125、回车 2.5（与 26 键字母层百度比例同宽），空格占剩下的，一行合计 10。
      */
     public static final float LAYER_BACK_WEIGHT = KeyboardActionRow.DESIGN_LAYER_WEIGHT;
-    public static final float LAYER_EMOJI_WEIGHT = KeyboardActionRow.DESIGN_SYMBOL_PANEL_WEIGHT;
-    public static final float LAYER_RETURN_WEIGHT = KeyboardActionRow.DESIGN_RETURN_WEIGHT;
+    public static final float LAYER_EMOJI_WEIGHT = KeyboardActionRow.BAIDU_KEY_WEIGHT;
+    public static final float LAYER_RETURN_WEIGHT = KeyboardActionRow.BAIDU_RETURN_WEIGHT;
     public static final float LAYER_SPACE_WEIGHT = KeyboardActionRow.ROW_SHARES - LAYER_BACK_WEIGHT
         - 2 * LAYER_EMOJI_WEIGHT - LAYER_RETURN_WEIGHT;
 

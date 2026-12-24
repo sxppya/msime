@@ -133,6 +133,13 @@ public final class KeyboardActionRow {
     public static final float DESIGN_GLOBE_WEIGHT = 1f;
     public static final float DESIGN_PUNCTUATION_WEIGHT = 1f;
     public static final float DESIGN_RETURN_WEIGHT = 1.5f;
+    /**
+     * 26 键一族（全拼／英文，含韩文键面）底行按百度比例：123 1.5、中/英 1.125、符（或表情键样式的 😀）1.125、空格占剩下的 2.625、。（或逗号）1.125、回车 2.5。空格明显窄于旧排布的 4 份，回车明显宽于旧排布的 1.5 份；有地球键时空格再让出地球键的 1 份。逗号句号样式多一个标点键，各键收回 1 份、回车 2.25，空格剩 2.25，不被挤没。长空格样式回车同样 2.5，空格剩 3.75，仍是长空格。其他键面（14/18 键、九键、数字层）不套这组比例。
+     */
+    public static final float BAIDU_LAYER_WEIGHT = 1.5f;
+    public static final float BAIDU_KEY_WEIGHT = 1.125f;
+    public static final float BAIDU_RETURN_WEIGHT = 2.5f;
+    public static final float BAIDU_COMMA_PERIOD_RETURN_WEIGHT = 2.25f;
     /** 第三排 ⇧ 与 ⌫ 的宽度份额：各 1.5 份（3 列），七个字母键居中，两键的内边与第二排的键边对齐。 */
     public static final float DESIGN_LETTER_EDGE_WEIGHT = 1.5f;
     /** 九键外框（{@link NineKeyLayout}：左列 | 九宫格 | 右列）一整行的份额，换算到底行的 {@link #ROW_SHARES} 用。 */
@@ -211,29 +218,31 @@ public final class KeyboardActionRow {
             entries.add(new DesignEntry(DesignSlot.RETURN, DESIGN_NINE_SIDE_WEIGHT));
             return withSpaceFill(entries);
         } else if (usesCommaSecondaryPeriod(touchLayout)) {
-            // 百度底行：123 |（地球）| 中/英 | 符 | 空格 | 。 | 回车（中/英与回车在行尾追加时补齐，
-            // 这里先排 123、地球、符、空格、句号，中/英由 languageBeforeSpace 的同类挪动放到符左边）。
-            // 样式变体保留各自的键，只把中/英位置统一到空格左边。
-            entries.add(new DesignEntry(DesignSlot.LAYER, DESIGN_LAYER_WEIGHT));
+            // 百度底行：123 |（地球）| 中/英 | 符 | 空格 | 。 | 回车，宽度按 BAIDU_* 比例（空格 2.625、回车 2.5）。
+            // 样式变体保留各自的键（长空格的逗号、逗号句号的双标点、表情键的 😀 与逗号），只统一中/英位置与这组比例，
+            // 用户选了哪种样式仍是哪种，不被标准底行覆盖。
+            boolean commaPeriod = style == TouchKeyStyle.Row.COMMA_PERIOD;
+            float keyWeight = commaPeriod ? DESIGN_PUNCTUATION_WEIGHT : BAIDU_KEY_WEIGHT;
+            entries.add(new DesignEntry(DesignSlot.LAYER, BAIDU_LAYER_WEIGHT));
             if (globe) entries.add(new DesignEntry(DesignSlot.GLOBE, DESIGN_GLOBE_WEIGHT));
-            entries.add(new DesignEntry(DesignSlot.LANGUAGE, DESIGN_LANGUAGE_WEIGHT));
+            entries.add(new DesignEntry(DesignSlot.LANGUAGE, keyWeight));
             if (style == TouchKeyStyle.Row.LONG_SPACE) {
-                entries.add(new DesignEntry(DesignSlot.COMMA, DESIGN_PUNCTUATION_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.COMMA, BAIDU_KEY_WEIGHT));
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
-            } else if (style == TouchKeyStyle.Row.COMMA_PERIOD) {
-                entries.add(new DesignEntry(DesignSlot.SYMBOL_PANEL, DESIGN_SYMBOL_PANEL_WEIGHT));
-                entries.add(new DesignEntry(DesignSlot.COMMA, DESIGN_PUNCTUATION_WEIGHT));
+            } else if (commaPeriod) {
+                entries.add(new DesignEntry(DesignSlot.SYMBOL_PANEL, keyWeight));
+                entries.add(new DesignEntry(DesignSlot.COMMA, keyWeight));
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
-                entries.add(new DesignEntry(DesignSlot.PERIOD, DESIGN_PUNCTUATION_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.PERIOD, keyWeight));
             } else if (style == TouchKeyStyle.Row.EMOJI) {
-                entries.add(new DesignEntry(DesignSlot.EMOJI, DESIGN_EMOJI_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.EMOJI, BAIDU_KEY_WEIGHT));
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
-                entries.add(new DesignEntry(DesignSlot.COMMA, DESIGN_PUNCTUATION_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.COMMA, BAIDU_KEY_WEIGHT));
             } else {
                 // 中文和英文标准底行使用同一排，切换时每个键的位置和宽度都不变。
-                entries.add(new DesignEntry(DesignSlot.SYMBOL_PANEL, DESIGN_SYMBOL_PANEL_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.SYMBOL_PANEL, BAIDU_KEY_WEIGHT));
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
-                entries.add(new DesignEntry(DesignSlot.PERIOD, DESIGN_PUNCTUATION_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.PERIOD, BAIDU_KEY_WEIGHT));
             }
         } else {
             // 14 键、18 键和大千注音：逗号句号在空格两侧。
@@ -258,7 +267,10 @@ public final class KeyboardActionRow {
         }
         if (entries.stream().noneMatch(entry -> entry.slot() == DesignSlot.LANGUAGE))
             entries.add(new DesignEntry(DesignSlot.LANGUAGE, DESIGN_LANGUAGE_WEIGHT));
-        entries.add(new DesignEntry(DesignSlot.RETURN, DESIGN_RETURN_WEIGHT));
+        // 26 键一族回车按百度比例加宽；14/18 键与大千注音保持原份额。
+        float returnWeight = !usesCommaSecondaryPeriod(touchLayout) ? DESIGN_RETURN_WEIGHT
+            : style == TouchKeyStyle.Row.COMMA_PERIOD ? BAIDU_COMMA_PERIOD_RETURN_WEIGHT : BAIDU_RETURN_WEIGHT;
+        entries.add(new DesignEntry(DesignSlot.RETURN, returnWeight));
         return withSpaceFill(entries);
     }
 
@@ -507,7 +519,7 @@ public final class KeyboardActionRow {
             style, false, space);
         if (sourceLayout != KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT && sourceLayout != KeyboardLayout.STROKE_LAYOUT
                 && sourceLayout != KeyboardLayout.ZHUYIN_NINE_KEY_LAYOUT && sourceLayout != KeyboardLayout.JAPANESE_NINE_KEY_LAYOUT)
-            entries = inLetterShares(entries);
+            entries = inLetterShares(entries, usesCommaSecondaryPeriod(sourceLayout));
         if (!entries.isEmpty() && numberPadLayerFirst(sourceLayout, style, symbolFirst)) {
             List<DesignEntry> reordered = new ArrayList<>(entries);
             int symbol = -1;
@@ -530,7 +542,7 @@ public final class KeyboardActionRow {
     /**
      * 借给 26 键一族、14/18 键、大千注音和手写的数字九宫格：底行按字母层底行的份额排（{@link #DESIGN_LAYER_WEIGHT} 等），不按九键外框的侧列和半列，所以切到数字层时返回键留在 123 那一格、符、中/英和回车都不动；0 和空格里窄的那个与中/英同宽，宽的那个占剩下的。
      */
-    private static List<DesignEntry> inLetterShares(List<DesignEntry> entries) {
+    private static List<DesignEntry> inLetterShares(List<DesignEntry> entries, boolean baidu) {
         int wide = -1;
         for (int index = 0; index < entries.size(); index++) {
             DesignSlot slot = entries.get(index).slot();
@@ -541,12 +553,13 @@ public final class KeyboardActionRow {
         List<DesignEntry> laid = new ArrayList<>(entries.size());
         for (int index = 0; index < entries.size(); index++) {
             DesignEntry entry = entries.get(index);
+            // 26 键一族借来的数字层跟字母层同一组百度比例，切层时返回/符/中/英/回车不横移、空格不跳宽。
             float weight = switch (entry.slot()) {
-                case LAYER -> DESIGN_LAYER_WEIGHT;
-                case SYMBOL_PANEL -> DESIGN_SYMBOL_PANEL_WEIGHT;
+                case LAYER -> baidu ? BAIDU_LAYER_WEIGHT : DESIGN_LAYER_WEIGHT;
+                case SYMBOL_PANEL -> baidu ? BAIDU_KEY_WEIGHT : DESIGN_SYMBOL_PANEL_WEIGHT;
                 case GLOBE -> DESIGN_GLOBE_WEIGHT;
-                case RETURN -> DESIGN_RETURN_WEIGHT;
-                default -> DESIGN_LANGUAGE_WEIGHT;
+                case RETURN -> baidu ? BAIDU_RETURN_WEIGHT : DESIGN_RETURN_WEIGHT;
+                default -> baidu ? BAIDU_KEY_WEIGHT : DESIGN_LANGUAGE_WEIGHT;
             };
             if (index != wide) others += weight;
             laid.add(new DesignEntry(entry.slot(), weight));
