@@ -178,9 +178,9 @@ public final class KeyLayoutStylesPolicySmoke {
                 "26-key bottom row " + style);
         }
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.STANDARD, false, false).get(3))
-            .equals(List.of("123", "符", "。", "空格", "，", "中", "↵")), "standard bottom row faces");
+            .equals(List.of("123", "中", "符", "空格", "。", "↵")), "standard bottom row faces");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.LONG_SPACE, false, false).get(3))
-            .equals(List.of("123", "，", "空格", "中", "↵")), "long space still reads 空格");
+            .equals(List.of("123", "中", "，", "空格", "↵")), "long space still reads 空格");
         Key enter = rows.get(3).get(rows.get(3).size() - 1);
         check(enter.tone() == Tone.RETURN && enter.id().equals("Enter"), "return is the accent key");
         check(rows.get(0).get(0).tone() == Tone.CHARACTER && rows.get(3).get(0).tone() == Tone.FUNCTION, "letters are keycaps, 123 is a function key");
@@ -278,7 +278,7 @@ public final class KeyLayoutStylesPolicySmoke {
         check(TouchKeyStyle.SYMBOL_FIRST_PREFERENCE.equals("touch_twenty_six_symbol_first"), "the swap writes its shared preference");
         // 打开后 26 键有 符 的样式（标准、逗号句号）把 符 排到 123 左边，份额与键盘按同一条规则排的底行相同。
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.STANDARD, false, false, true).get(3))
-            .equals(List.of("符", "123", "。", "空格", "，", "中", "↵")), "standard bottom row puts 符 before 123");
+            .equals(List.of("符", "123", "中", "空格", "。", "↵")), "standard bottom row puts 符 before 123");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.COMMA_PERIOD, false, false, true).get(3)).subList(0, 2)
             .equals(List.of("符", "123")), "comma-period bottom row puts 符 before 123");
         for (Row style : Kind.TWENTY_SIX.rows) {
@@ -325,15 +325,15 @@ public final class KeyLayoutStylesPolicySmoke {
         check(TouchKeyStyle.LANGUAGE_LEFT_TITLE.equals("中/英键放在空格左边")
             && TouchKeyStyle.LANGUAGE_LEFT_NOTE.equals("中/英 排到空格左边，逗号、句号仍紧挨空格。"), "toggle title and note");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.STANDARD, false, false, false, true).get(3))
-            .equals(List.of("123", "符", "中", "。", "空格", "，", "↵")), "26 standard puts 中 before 。 and the space");
+            .equals(List.of("123", "中", "符", "空格", "。", "↵")), "26 standard already puts 中 left (Baidu row)");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.COMMA_PERIOD, false, false, false, true).get(3))
-            .equals(List.of("123", "符", "中", "，", "空格", "。", "↵")), "26 comma-period keeps ， against the space");
+            .equals(List.of("123", "中", "符", "，", "空格", "。", "↵")), "26 comma-period keeps ， against the space");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.LONG_SPACE, false, false, false, true).get(3))
             .equals(List.of("123", "中", "，", "空格", "↵")), "26 long space");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.EMOJI, false, false, false, true).get(3))
-            .equals(List.of("123", "😀", "中", "空格", "，", "↵")), "26 emoji");
+            .equals(List.of("123", "中", "😀", "空格", "，", "↵")), "26 emoji");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.STANDARD, false, false, true, true).get(3))
-            .equals(List.of("符", "123", "中", "。", "空格", "，", "↵")), "the swap and 中 on the left combine");
+            .equals(List.of("符", "123", "中", "空格", "。", "↵")), "the swap and 中 on the left combine");
         check(faces(last(KeyLayoutStylesPolicy.keyboard(Kind.FOURTEEN, Row.STANDARD, false, false, false, true)))
             .equals(List.of("123", "中", "，", "空格", "。", "↵")), "14/18 standard");
         check(faces(last(KeyLayoutStylesPolicy.keyboard(Kind.NINE, Row.STANDARD, false, false, false, true)))
@@ -392,8 +392,8 @@ public final class KeyLayoutStylesPolicySmoke {
         }
         check(titles.equals(List.of("空格在右列", "空格在 0 右边", "空格在 0 左边")), "number pad chip titles");
         check(wires.equals(List.of("right_column", "after_zero", "before_zero")), "number pad chip wires");
-        check(TouchKeyStyle.NumberPadSpace.parse(null).resolved() == TouchKeyStyle.NumberPadSpace.RIGHT_COLUMN,
-            "an unset number pad selects 空格在右列");
+        check(TouchKeyStyle.NumberPadSpace.parse(null).resolved() == TouchKeyStyle.NumberPadSpace.BEFORE_ZERO,
+            "an unset number pad selects 空格在 0 左边");
         check(TouchKeyStyle.NUMBER_PAD_SPACE_GROUP.equals("数字键盘")
             && TouchKeyStyle.NUMBER_PAD_SPACE_NOTE.equals("九宫格数字键盘里空格的位置；右侧大回车不受影响。"), "number pad group title and note");
     }
@@ -407,7 +407,7 @@ public final class KeyLayoutStylesPolicySmoke {
         List<String> digits = NineKeySidebarPolicy.DEFAULT_DIGIT_SYMBOLS;
         // 摘要：空表显示出厂表；不超过四项时全列，多于四项时前四项加「 等 N 个」。
         check(KeyLayoutStylesPolicy.sidebarSummary(List.of(), letters).equals("， 。 ？"), "an empty letter table summarises the defaults");
-        check(KeyLayoutStylesPolicy.sidebarSummary(List.of(), digits).equals("+ - * / 等 14 个"), "the digit defaults are summarised");
+        check(KeyLayoutStylesPolicy.sidebarSummary(List.of(), digits).equals("+ - × ÷ 等 14 个"), "the digit defaults are summarised");
         check(KeyLayoutStylesPolicy.sidebarSummary(List.of("，", "。", "？", "！", "、", "；", "：", "…"), letters)
             .equals("， 。 ？ ！ 等 8 个"), "a long custom table is summarised");
         check(KeyLayoutStylesPolicy.sidebarSummary(List.of("、", "……"), letters).equals("、 ……"), "a short custom table is listed whole");

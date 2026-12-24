@@ -759,14 +759,14 @@ final class ImeLayoutRows {
             return;
         }
         if (digits) {
-            // 小数点按字面上屏；0 由底行提供。
+            // 百度数字键盘右列：⌫ / ？ / .（问号写法随数字九宫格标点）；0 与空格由底行提供。
+            addNineKey(actions, nineKeyDigitQuestionKey());
             addNineKey(actions, nineKeyDecimalKey());
             attachLastNineDigit(actions);
             boolean spaceInColumn = s.numberPadSpace.inRightColumn();
             builtSpaceInColumn = spaceInColumn;
-            // 空格在右列：移动原空格键，保留点按、长按语音与光标手势。空格在底行（0 的左边或右边）：这一格放 ！，与 iOS、鸿蒙数字层右列相同。
+            // 用户显式选了空格在右列时仍尊重：移动原空格键，保留点按、长按语音与光标手势。
             if (spaceInColumn) adoptBarKey(actions, s.spaceButton, KeyboardKeyRole.KEY);
-            else addNineKey(actions, nineKeyDigitExclamationKey());
             // 重建数字网格时空格换了父容器，即使底行签名相同也要重新确认归属。
             s.actionRowSignature = "";
             container.addView(actions, LayoutPolicy.weightedMatchParentParams(
@@ -812,6 +812,17 @@ final class ImeLayoutRows {
         exclamation.setKeyboardRole(KeyboardKeyRole.ACCENT);
         s.imeKeyFaces.attach(exclamation, KeyFaceRole.NINE_DIGITS);
         return exclamation;
+    }
+
+    /** 百度数字键盘右列的问号键：按字面上屏，写法随数字九宫格标点（中文 ？、英文 ?）。 */
+    private Button nineKeyDigitQuestionKey() {
+        String face = NumberPadPunctuation.face("？", s.numberPadPunctuation());
+        NineKeyDigitButton question = s.keyId(s.nineKeyGridKey(face, "符号 " + face,
+            () -> commitNineKeyLiteral(face)), "SoftPunctuation");
+        KeyboardTypographyPolicy.setKeyTextSize(question, KeyboardTypographyPolicy.NINE_KEY_LABEL_TEXT_SP);
+        question.setKeyboardRole(KeyboardKeyRole.ACCENT);
+        s.imeKeyFaces.attach(question, KeyFaceRole.NINE_DIGITS);
+        return question;
     }
 
     /** 刚放进 {@code column} 的键（数字九宫格右列的小数点）放进九键数字组；侧边数字键盘（ImeSidePad）也用 {@link #nineKeyDecimalKey}，那里不放。 */

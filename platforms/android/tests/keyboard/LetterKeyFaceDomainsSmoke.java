@@ -30,12 +30,13 @@ public final class LetterKeyFaceDomainsSmoke {
                             "缺角标 " + lower + " english=" + english + " japanese=" + japanese + " chinese=" + chinese);
         }
         check(letters.contains(KeyFaceSlot.MAIN, ";"), "缺微软双拼的 ;");
-        check(!letters.has(KeyFaceSlot.BOTTOM), "没有双拼提示表时不应为底部提示留位置");
+        check(letters.contains(KeyFaceSlot.BOTTOM, "全选") && letters.contains(KeyFaceSlot.BOTTOM, "段尾"),
+            "百度下滑标注进底部内容域");
         check(!LetterKeyFaceDomains.letters(layout(false, marks, List.of())).has(KeyFaceSlot.TOP_RIGHT), "关着角标时不应为角标留位置");
         KeyFaceDomain custom = LetterKeyFaceDomains.letters(new KeyFaceLayout(
             KeyboardLayout.STANDARD_TOUCH_LAYOUT, true, NineKeyCompositionActionPolicy.SEPARATE, false, true,
             marks, false, List.of(), List.of(), false, java.util.Map.of("x", "💡", "c", "")));
-        check(custom.contains(KeyFaceSlot.TOP_RIGHT, "💡") && custom.contains(KeyFaceSlot.TOP_RIGHT, "、"),
+        check(custom.contains(KeyFaceSlot.TOP_RIGHT, "💡") && custom.contains(KeyFaceSlot.TOP_RIGHT, "-"),
             "自定义英文符号与中文角标共用内容域");
         // 双拼提示按布局里的提示表列出，不等键画上时再补。
         KeyFaceDomain hinted = LetterKeyFaceDomains.letters(layout(false, marks, List.of("iu", "uang")));

@@ -27,7 +27,7 @@ public final class SwipeHintPolicySmoke {
             "with swipes off the swipe types the letter");
         check("，".equals(SwipeHintPolicy.output("，", true, down, 0, 20)),
             "a key without a hint types itself");
-        for (String[] entry : new String[][] {{"x", "…"}, {"c", "、"}}) {
+        for (String[] entry : new String[][] {{"x", "/"}, {"c", "-"}}) {
             for (String direction : new String[] {down, up}) {
                 float end = down.equals(direction) ? 20 : -20;
                 check(entry[1].equals(SwipeHintPolicy.output(entry[0], true, direction, 0, end)),

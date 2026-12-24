@@ -27,6 +27,8 @@ public final class GridKeyGesturePolicy {
         LETTER,
         /** 字母和符号选项已打开，后续移动交给选项拖选。 */
         OPTIONS,
+        /** 百度下滑快捷已触发（Z–M），松手执行；滑回一半以内取消，与符号同一套规则。 */
+        SHORTCUT,
         /** 多指、换指或系统取消：什么都不输入。 */
         CANCELLED
     }
@@ -63,6 +65,7 @@ public final class GridKeyGesturePolicy {
         private final String exactLetters;
         private final boolean hasSymbol;
         private final boolean oppositeOptions;
+        private final boolean downShortcut;
         private String direction;
         private float thresholdDp = SwipeHintPolicy.THRESHOLD_DP;
         private boolean tapsOnly;
@@ -72,6 +75,7 @@ public final class GridKeyGesturePolicy {
         private float downY;
         private Mode mode = Mode.PENDING;
         private boolean heldSymbol;
+        private boolean disarmedShortcut;
         private char selected;
 
         /**
@@ -79,7 +83,7 @@ public final class GridKeyGesturePolicy {
          * @param hasSymbol 这个键有角标符号
          */
         public Gesture(String exactLetters, boolean hasSymbol) {
-            this(exactLetters, hasSymbol, true);
+            this(exactLetters, hasSymbol, true, false);
         }
 
         /**
@@ -88,9 +92,17 @@ public final class GridKeyGesturePolicy {
          * @param oppositeOptions 反方向纵滑打开选项（14/18 键、26 键中文）；为 false 时反方向的纵移只是一次点按（18 键关闭反向选项、26 键英文和按大小写写字的方案）
          */
         public Gesture(String exactLetters, boolean hasSymbol, boolean oppositeOptions) {
+            this(exactLetters, hasSymbol, oppositeOptions, false);
+        }
+
+        /**
+         * @param downShortcut 反方向（下滑）触发百度编辑快捷而不是字母选项（26 键 Z–M，见 {@link BaiduSwipeShortcuts}）；组字中也触发，执行前由调用方先结束组字
+         */
+        public Gesture(String exactLetters, boolean hasSymbol, boolean oppositeOptions, boolean downShortcut) {
             this.exactLetters = exactLetters;
             this.hasSymbol = hasSymbol;
             this.oppositeOptions = oppositeOptions;
+            this.downShortcut = downShortcut;
         }
 
         /**
@@ -111,6 +123,7 @@ public final class GridKeyGesturePolicy {
             verticalTap = false;
             mode = Mode.PENDING;
             heldSymbol = false;
+            disarmedShortcut = false;
             selected = 0;
         }
 
@@ -134,13 +147,16 @@ public final class GridKeyGesturePolicy {
             Mode before = mode;
             char beforeSelected = selected;
             if (mode == Mode.CANCELLED || mode == Mode.OPTIONS) return false;
-            if (mode == Mode.SYMBOL || mode == Mode.DISARMED) {
+            if (mode == Mode.SYMBOL || mode == Mode.SHORTCUT || mode == Mode.DISARMED) {
                 // 选项打开后，换指和多指由选项自己的拖选与取消处理；符号这里自己取消。
+                String armed = mode == Mode.SHORTCUT || (mode == Mode.DISARMED && downShortcut && disarmedShortcut)
+                    ? opposite(direction) : direction;
                 if (invalid(pointerId, pointers, x, y)) cancel();
-                else if (!heldSymbol && mode == Mode.SYMBOL && SymbolSwipe.disarms(direction, thresholdDp, y - downY))
+                else if (!heldSymbol && mode != Mode.DISARMED && SymbolSwipe.disarms(armed, thresholdDp, y - downY)) {
+                    disarmedShortcut = mode == Mode.SHORTCUT;
                     mode = Mode.DISARMED;
-                else if (mode == Mode.DISARMED && vertical(direction, thresholdDp, x - downX, y - downY))
-                    mode = Mode.SYMBOL;
+                } else if (mode == Mode.DISARMED && vertical(armed, thresholdDp, x - downX, y - downY))
+                    mode = disarmedShortcut ? Mode.SHORTCUT : Mode.SYMBOL;
                 return mode != before;
             }
             if (invalid(pointerId, pointers, x, y)) {
@@ -159,6 +175,9 @@ public final class GridKeyGesturePolicy {
                 selected = letter;
             } else if ((!tapsOnly || composingSymbol) && hasSymbol && vertical(direction, thresholdDp, dx, dy)) {
                 mode = Mode.SYMBOL;
+            } else if (downShortcut && direction != null
+                    && vertical(opposite(direction), thresholdDp, dx, dy)) {
+                mode = Mode.SHORTCUT;
             } else if (!tapsOnly && oppositeOptions && vertical(opposite(direction), thresholdDp, dx, dy)) {
                 mode = Mode.OPTIONS;
             } else if (vertical(SwipeHintPolicy.UP, SwipeHintPolicy.THRESHOLD_DP, dx, dy)
@@ -201,6 +220,9 @@ public final class GridKeyGesturePolicy {
         }
 
         public Mode mode() { return mode; }
+
+        /** 取消待命的是下滑快捷而不是上滑符号（气泡标注按它选）。 */
+        public boolean disarmedShortcut() { return disarmedShortcut; }
 
         /** {@link Mode#LETTER} 时选中的精确字母（大写标记，见 {@link EighteenKeySwipePolicy}）；否则为 0。 */
         public char selected() { return selected; }

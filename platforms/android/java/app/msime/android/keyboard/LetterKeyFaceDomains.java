@@ -39,7 +39,13 @@ public final class LetterKeyFaceDomains {
         Map<KeyFaceSlot, List<String>> texts = new EnumMap<>(KeyFaceSlot.class);
         texts.put(KeyFaceSlot.MAIN, faces);
         texts.put(KeyFaceSlot.TOP_RIGHT, hints);
-        texts.put(KeyFaceSlot.BOTTOM, layout.shuangpinHints());
+        // 百度 Z–M 下滑快捷标注与双拼提示共用底部槽位，内容域一并列出。
+        List<String> bottom = new ArrayList<>(layout.shuangpinHints());
+        for (char letter : "zxcvbnm".toCharArray()) {
+            String label = BaiduSwipeShortcuts.label(String.valueOf(letter));
+            if (!label.isEmpty() && !bottom.contains(label)) bottom.add(label);
+        }
+        texts.put(KeyFaceSlot.BOTTOM, bottom);
         return new KeyFaceDomain(texts);
     }
 

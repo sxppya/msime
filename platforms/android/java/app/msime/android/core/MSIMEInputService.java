@@ -6565,13 +6565,17 @@ public final class MSIMEInputService extends InputMethodService {
             String input = shuangpinKeyInputs.get(index);
             String hint = ShuangpinKeyHintPolicy.hint(
                 shuangpinHints, input, dedicatedEnglish, scheme, localMode, shuangpinKeyHintsEnabled);
+            // 百度布局 Z–M 键下方小字是下滑快捷标注；双拼等方案有自己的提示时不覆盖。
+            if (hint.isEmpty() && imeLetterRows.baiduLayoutActive())
+                hint = BaiduSwipeShortcuts.label(input);
             button.setHintText(hint);
             button.setHintColor(Color.parseColor(skin.accent()));
             if (";".equals(input)) continue;
             String description = LetterKeyFacePolicy.accessibilityLabel(
                 input, chineseMode, local, shifted);
-            button.setContentDescription(hint.isEmpty()
-                ? description : description + "；双拼提示 " + hint);
+            button.setContentDescription(hint.isEmpty() ? description
+                : description + (hint.equals(BaiduSwipeShortcuts.label(input))
+                    ? "；下滑" + hint : "；双拼提示 " + hint));
         }
     }
 

@@ -34,18 +34,18 @@ public final class EnglishLetterHoldPolicySmoke {
         for (String[] entry : new String[][] {{"w", "\u209d"}, {"y", "\u209e"}, {"z", "\u209f"}})
             check(EnglishLetterHoldPolicy.choices(entry[0]).contains(entry[1]),
                 "Unicode 18 的 " + entry[0] + " 下标不能遗漏");
-        check(EnglishLetterHoldPolicy.choices("b").equals(List.of("B", "!", "ᵇ")), "不伪造 b 的下标");
+        check(EnglishLetterHoldPolicy.choices("b").equals(List.of("B", ":", "ᵇ")), "不伪造 b 的下标");
         check(EnglishLetterHoldPolicy.choices("q").equals(List.of("Q", "1", "¹", "₁", "壹")),
             "缺字的 q 不以普通字母或其他字形替代");
         check(EnglishLetterHoldPolicy.choices("o").contains(EnglishLetterHoldPolicy.PINYIN_KEYBOARD),
             "O 的既有拼音键盘入口保留");
-        check(EnglishLetterHoldPolicy.choices("x").contains("_")
-            && !EnglishLetterHoldPolicy.choices("x").contains("…"), "英文 X 长按只提供下划线角标");
-        check(EnglishLetterHoldPolicy.choices("c").contains("`")
-            && !EnglishLetterHoldPolicy.choices("c").contains("、"), "英文 C 长按只提供反引号角标");
+        check(EnglishLetterHoldPolicy.choices("x").contains("/")
+            && !EnglishLetterHoldPolicy.choices("x").contains("…"), "英文 X 长按提供百度角标 /");
+        check(EnglishLetterHoldPolicy.choices("c").contains("-")
+            && !EnglishLetterHoldPolicy.choices("c").contains("、"), "英文 C 长按提供百度角标 -");
         Map<String, String> custom = Map.of("a", "'", "q", "", "x", "💡", "o", "0", "b", "B");
         check("'".equals(LetterHintTable.hint("A", true, custom))
-            && "@".equals(LetterHintTable.hint("A", false, custom)), "自定义只改变英文角标");
+            && "!".equals(LetterHintTable.hint("A", false, custom)), "自定义只改变英文角标");
         check("💡".equals(LetterHintTable.face("X", true, false, true, ChineseSymbolFaces.Marks.DEFAULT, custom))
             && EnglishLetterHoldPolicy.choices("x", custom).contains("💡")
             && !EnglishLetterHoldPolicy.choices("x", custom).contains("_"), "角标和长按使用相同的非 BMP 字符");
@@ -54,7 +54,7 @@ public final class EnglishLetterHoldPolicySmoke {
         check(EnglishLetterHoldPolicy.choices("O", custom).containsAll(
             List.of("0", "⁰", "₀", "零", EnglishLetterHoldPolicy.PINYIN_KEYBOARD)), "换数字时重算变体并保留切换动作");
         check(EnglishLetterHoldPolicy.choices("b", custom).equals(List.of("B", "ᵇ")), "角标与大写相同时去重");
-        check("_".equals(LetterHintTable.hint("x", true, Map.of())), "清空自定义表恢复默认");
+        check("/".equals(LetterHintTable.hint("x", true, Map.of())), "清空自定义表恢复百度默认");
         check(EnglishLetterHoldPolicy.choices(null).isEmpty()
             && EnglishLetterHoldPolicy.choices("ab").isEmpty()
             && EnglishLetterHoldPolicy.choices("1").isEmpty(), "忽略无效输入");

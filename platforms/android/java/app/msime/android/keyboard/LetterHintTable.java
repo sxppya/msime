@@ -2,17 +2,17 @@ package app.msime.android;
 
 import java.util.Map;
 
-/** 26 键字母键右上角的「更多符号提示」：中文键使用 q1…p0 / a@ s# d¥ f% g& h* j( k) l" / z~ x… c、 v? b! n- m/，英文键只把 X/C 换成下划线和反引号；中文标点生效时，其中 Engine 会转写的 ASCII 标点（j k l v b）键面画中文形式（{@link #face}），下滑或长按交给 Engine 的标点路由上屏（{@link #routesThroughEngine}），其余键面和输出都是这个字符本身。 */
+/** 26 键字母键右上角的上滑字符，按百度输入法布局：中文键使用 q1…p0 / a! s@ d# f¥ g% h& j* k( l) / z~ x/ c- v_ b: n; m?，英文键只把 F 换成 $、Z 换成 '；中文标点生效时，其中 Engine 会转写的 ASCII 标点键面画中文形式（{@link #face}），上滑或长按交给 Engine 的标点路由上屏（{@link #routesThroughEngine}），其余键面和输出都是这个字符本身。Z–M 下滑是编辑快捷，见 {@link BaiduSwipeShortcuts}。 */
 public final class LetterHintTable {
     private static final Map<String, String> HINTS = Map.ofEntries(
         Map.entry("q", "1"), Map.entry("w", "2"), Map.entry("e", "3"), Map.entry("r", "4"),
         Map.entry("t", "5"), Map.entry("y", "6"), Map.entry("u", "7"), Map.entry("i", "8"),
         Map.entry("o", "9"), Map.entry("p", "0"),
-        Map.entry("a", "@"), Map.entry("s", "#"), Map.entry("d", "¥"), Map.entry("f", "%"),
-        Map.entry("g", "&"), Map.entry("h", "*"), Map.entry("j", "("), Map.entry("k", ")"),
-        Map.entry("l", "\""),
-        Map.entry("z", "~"), Map.entry("x", "…"), Map.entry("c", "、"), Map.entry("v", "?"),
-        Map.entry("b", "!"), Map.entry("n", "-"), Map.entry("m", "/"));
+        Map.entry("a", "!"), Map.entry("s", "@"), Map.entry("d", "#"), Map.entry("f", "¥"),
+        Map.entry("g", "%"), Map.entry("h", "&"), Map.entry("j", "*"), Map.entry("k", "("),
+        Map.entry("l", ")"),
+        Map.entry("z", "~"), Map.entry("x", "/"), Map.entry("c", "-"), Map.entry("v", "_"),
+        Map.entry("b", ":"), Map.entry("n", ";"), Map.entry("m", "?"));
 
     private LetterHintTable() { }
 
@@ -28,7 +28,7 @@ public final class LetterHintTable {
         return HINTS.get(String.valueOf(c));
     }
 
-    /** 英文缺省只替换 X/C，用户设为空串时滑动仍消耗这次手势，但不提交任何文字。 */
+    /** 英文缺省只替换 F/Z，用户设为空串时滑动仍消耗这次手势，但不提交任何文字。 */
     public static String hint(String letter, boolean english, Map<String, String> overrides) {
         if (english && letter != null && letter.length() == 1) {
             String value = overrides.get(TextPolicy.lowercase(letter));
@@ -37,13 +37,13 @@ public final class LetterHintTable {
         return hint(letter, english);
     }
 
-    /** 英文模式只替换 X/C；语言模式与中文标点开关分别处理。 */
+    /** 英文模式只替换 F/Z（百度英文布局）；语言模式与中文标点开关分别处理。 */
     public static String hint(String letter, boolean english) {
         String hint = hint(letter);
         if (!english || hint == null) return hint;
         String normalized = TextPolicy.lowercase(letter);
-        if ("x".equals(normalized)) return "_";
-        if ("c".equals(normalized)) return "`";
+        if ("f".equals(normalized)) return "$";
+        if ("z".equals(normalized)) return "'";
         return hint;
     }
 
@@ -79,7 +79,8 @@ public final class LetterHintTable {
     public static String face(String letter, boolean english, boolean japanese, boolean chinesePunctuation,
             ChineseSymbolFaces.Marks marks, Map<String, String> overrides) {
         String hint = hint(letter, english, overrides);
-        if (hint == null || english) return hint;
+        // 百度 V 键上滑是下划线本身，不画中文标点的破折号形式。
+        if (hint == null || english || "_".equals(hint)) return hint;
         if (japanese) return ChineseSymbolFaces.japaneseFace(hint);
         if (!chinesePunctuation) return hint;
         return ChineseSymbolFaces.face(hint, true, marks);
@@ -96,7 +97,7 @@ public final class LetterHintTable {
 
     /** 日语方案下这个提示是否交给 Engine 标点路由上屏：日文表里有映射的 ASCII 标点才走。 */
     public static boolean routesThroughEngine(String hint, boolean japanese) {
-        if (hint == null || hint.length() != 1 || hint.charAt(0) >= 128) return false;
+        if (hint == null || hint.length() != 1 || hint.charAt(0) >= 128 || "_".equals(hint)) return false;
         return japanese
             ? !ChineseSymbolFaces.japaneseFace(hint).equals(hint)
             : !ChineseSymbolFaces.face(hint, true).equals(hint);

@@ -142,21 +142,20 @@ public final class KeyboardActionRowSmoke {
         for (int layout : new int[] {KeyboardLayout.STANDARD_TOUCH_LAYOUT, KeyboardLayout.KOREAN_LAYOUT}) {
             for (boolean globe : new boolean[] {false, true}) {
                 List<KeyboardActionRow.DesignSlot> expected = new java.util.ArrayList<>(List.of(
-                    KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DesignSlot.SYMBOL_PANEL,
-                    KeyboardActionRow.DesignSlot.PERIOD, KeyboardActionRow.DesignSlot.SPACE,
-                    KeyboardActionRow.DesignSlot.COMMA, KeyboardActionRow.DesignSlot.LANGUAGE,
-                    KeyboardActionRow.DesignSlot.RETURN));
+                    KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DesignSlot.LANGUAGE,
+                    KeyboardActionRow.DesignSlot.SYMBOL_PANEL, KeyboardActionRow.DesignSlot.SPACE,
+                    KeyboardActionRow.DesignSlot.PERIOD, KeyboardActionRow.DesignSlot.RETURN));
                 if (globe) expected.add(1, KeyboardActionRow.DesignSlot.GLOBE);
                 check(designSlots(layout, globe, false).equals(expected),
-                    "26 键标准底行：123 | 符 | 。 | 空格 | ， | 中 | 回车，layout " + layout + " globe " + globe);
+                    "26 键百度底行：123 | 中 | 符 | 空格 | 。 | 回车，layout " + layout + " globe " + globe);
                 check(KeyboardActionRow.usesCommaSecondaryPeriod(layout), "26 键长按逗号仍输入句号");
                 List<KeyboardActionRow.DesignEntry> longRow = KeyboardActionRow.designEntries(
                     layout, globe, false, false, false, true);
                 List<KeyboardActionRow.DesignSlot> longSlots = longRow.stream()
                     .map(KeyboardActionRow.DesignEntry::slot).toList();
                 List<KeyboardActionRow.DesignSlot> expectedLong = new java.util.ArrayList<>(List.of(
-                    KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DesignSlot.COMMA,
-                    KeyboardActionRow.DesignSlot.SPACE, KeyboardActionRow.DesignSlot.LANGUAGE,
+                    KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DesignSlot.LANGUAGE,
+                    KeyboardActionRow.DesignSlot.COMMA, KeyboardActionRow.DesignSlot.SPACE,
                     KeyboardActionRow.DesignSlot.RETURN));
                 if (globe) expectedLong.add(1, KeyboardActionRow.DesignSlot.GLOBE);
                 check(longSlots.equals(expectedLong), "长空格模式将符号移出底行，逗号移到空格左侧");
@@ -212,8 +211,10 @@ public final class KeyboardActionRowSmoke {
                     "数字底行以符号和九键入口起头，交换时语言键占九键位置");
                 check(slots.contains(KeyboardActionRow.DesignSlot.GLOBE) == globe
                         && slots.stream().filter(slot -> slot == KeyboardActionRow.DesignSlot.ZERO).count() == 1
-                        && !slots.contains(KeyboardActionRow.DesignSlot.SPACE),
-                    "数字底行唯一的 0 替下空格，地球键遵守宿主能力");
+                        && slots.contains(KeyboardActionRow.DesignSlot.SPACE)
+                        && slots.indexOf(KeyboardActionRow.DesignSlot.SPACE)
+                            < slots.indexOf(KeyboardActionRow.DesignSlot.ZERO),
+                    "数字底行空格在 0 左边（百度），地球键遵守宿主能力");
                 check(slots.get(slots.size() - 3) == KeyboardActionRow.DesignSlot.ZERO
                         && slots.get(slots.size() - 2) == (swap ? KeyboardActionRow.DesignSlot.LAYER
                             : KeyboardActionRow.DesignSlot.LANGUAGE)
@@ -239,11 +240,15 @@ public final class KeyboardActionRowSmoke {
                 List<KeyboardActionRow.DesignEntry> swapped = KeyboardActionRow.designEntries(layout, globe, true);
                 check(swapped.size() == original.size(), "swap preserves key count");
                 int layer = designSlots(layout, globe, false).indexOf(KeyboardActionRow.DesignSlot.LAYER);
-                float languageWeight = original.get(original.size() - 2).weight();
+                float languageWeight = original.stream()
+                    .filter(entry -> entry.slot() == KeyboardActionRow.DesignSlot.LANGUAGE)
+                    .findFirst().orElseThrow().weight();
                 float layerWeight = original.get(layer).weight();
                 check(swapped.get(layer).equals(new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LANGUAGE,
                     languageWeight)), "language takes the number entry's position with its width");
-                check(swapped.get(swapped.size() - 2).equals(new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LAYER,
+                int languageIndex = designSlots(layout, globe, false)
+                    .indexOf(KeyboardActionRow.DesignSlot.LANGUAGE);
+                check(swapped.get(languageIndex).equals(new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LAYER,
                     layerWeight)), "number entry takes language position with its width");
                 for (int index = 0; index < original.size(); index++) {
                     if (index != layer && original.get(index).slot() != KeyboardActionRow.DesignSlot.LANGUAGE)
@@ -255,12 +260,10 @@ public final class KeyboardActionRowSmoke {
         }
 
         // 中/英紧挨回车的两种底行，回车都把键帽左边让给中/英；没有底行时不让。
-        check(KeyboardActionRow.languageBesideReturn(design)
-                && KeyboardActionRow.languageBesideReturn(withGlobe)
-                && KeyboardActionRow.languageBesideReturn(nineKey)
-                && KeyboardActionRow.languageBesideReturn(
+        check(KeyboardActionRow.languageBesideReturn(nineKey)
+                && !KeyboardActionRow.languageBesideReturn(
                     KeyboardActionRow.designEntries(KeyboardLayout.STANDARD_TOUCH_LAYOUT, true)),
-            "return yields to the language key wherever it sits right before return");
+            "百度底行中/英不在回车左边，回车不让位；九键底行仍让位");
         check(!KeyboardActionRow.languageBesideReturn(List.of())
                 && !KeyboardActionRow.languageBesideReturn(List.of(
                     new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.SPACE, 4f),
@@ -468,13 +471,12 @@ public final class KeyboardActionRowSmoke {
                 }
                 List<KeyboardActionRow.DesignEntry> row = KeyboardActionRow.designEntries(layout, globe);
                 int space = designSlots(layout, globe, false).indexOf(KeyboardActionRow.DesignSlot.SPACE);
-                check(row.get(space - 1).equals(new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.PERIOD,
-                        KeyboardActionRow.DESIGN_PUNCTUATION_WEIGHT))
-                        && row.get(space + 1).equals(new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.COMMA,
+                check(row.get(space - 1).slot() == KeyboardActionRow.DesignSlot.SYMBOL_PANEL
+                        && row.get(space + 1).equals(new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.PERIOD,
                             KeyboardActionRow.DESIGN_PUNCTUATION_WEIGHT)),
-                    "句号紧挨空格左边、逗号紧挨空格右边，各占 1 份");
-                check(row.get(space).weight() == (globe ? 2f : 3f) && Math.abs(total(row) - KeyboardActionRow.ROW_SHARES) < 1e-6,
-                    "空格占一行 10 份里剩下的：3 份，有地球键时 2 份");
+                    "百度底行：符在空格左边、句号在空格右边");
+                check(row.get(space).weight() == (globe ? 3f : 4f) && Math.abs(total(row) - KeyboardActionRow.ROW_SHARES) < 1e-6,
+                    "空格占一行 10 份里剩下的：4 份，有地球键时 3 份");
                 // 整行总份额与不放句号的表情键样式（空格 4 份）相同，所以 123、符、逗号、中/英、回车的宽度没有变。
                 List<KeyboardActionRow.DesignEntry> emoji = KeyboardActionRow.designEntries(layout, globe, false, false, false,
                     TouchKeyStyle.Row.EMOJI);
@@ -488,7 +490,7 @@ public final class KeyboardActionRowSmoke {
                         case GLOBE -> KeyboardActionRow.DESIGN_GLOBE_WEIGHT;
                         case SYMBOL_PANEL -> KeyboardActionRow.DESIGN_SYMBOL_PANEL_WEIGHT;
                         case PERIOD, COMMA -> KeyboardActionRow.DESIGN_PUNCTUATION_WEIGHT;
-                        case SPACE -> globe ? 2f : 3f;
+                        case SPACE -> globe ? 3f : 4f;
                         case LANGUAGE -> KeyboardActionRow.DESIGN_LANGUAGE_WEIGHT;
                         case RETURN -> KeyboardActionRow.DESIGN_RETURN_WEIGHT;
                         default -> throw new AssertionError("unexpected key on the standard row: " + entry.slot());
@@ -525,34 +527,33 @@ public final class KeyboardActionRowSmoke {
             List<KeyboardActionRow.DesignEntry> english =
                 KeyboardActionRow.designEntries(KeyboardLayout.STANDARD_TOUCH_LAYOUT, globe, false, false, true);
             List<KeyboardActionRow.DesignSlot> expected = new java.util.ArrayList<>(List.of(
-                KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DesignSlot.SYMBOL_PANEL,
-                KeyboardActionRow.DesignSlot.PERIOD, KeyboardActionRow.DesignSlot.SPACE,
-                KeyboardActionRow.DesignSlot.COMMA, KeyboardActionRow.DesignSlot.LANGUAGE,
-                KeyboardActionRow.DesignSlot.RETURN));
+                KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DesignSlot.LANGUAGE,
+                KeyboardActionRow.DesignSlot.SYMBOL_PANEL, KeyboardActionRow.DesignSlot.SPACE,
+                KeyboardActionRow.DesignSlot.PERIOD, KeyboardActionRow.DesignSlot.RETURN));
             if (globe) expected.add(1, KeyboardActionRow.DesignSlot.GLOBE);
             check(english.stream().map(KeyboardActionRow.DesignEntry::slot).toList().equals(expected),
-                "英文 26 键底行：123 | 符 | . | 空格 | , | 中 | 回车，globe " + globe);
+                "英文 26 键百度底行：123 | 中 | 符 | 空格 | . | 回车，globe " + globe);
             float chineseTotal = 0, englishTotal = 0;
             for (KeyboardActionRow.DesignEntry entry : chinese) chineseTotal += entry.weight();
             for (KeyboardActionRow.DesignEntry entry : english) {
                 englishTotal += entry.weight();
                 float weight = switch (entry.slot()) {
                     case PERIOD -> KeyboardActionRow.DESIGN_PUNCTUATION_WEIGHT;
-                    case SPACE -> globe ? 2f : 3f;
+                    case SPACE -> globe ? 3f : 4f;
                     default -> chinese.stream().filter(other -> other.slot() == entry.slot())
                         .findFirst().orElseThrow().weight();
                 };
                 check(entry.weight() == weight, "英文底行其余键与中文同宽：" + entry.slot());
             }
             check(Math.abs(chineseTotal - englishTotal) < 1e-6, "句点那一份从空格让出，整行份额不变");
-            check(spaceOf(english) == (globe ? 2f : 3f), "英文空格 3 份，有地球键时 2 份");
+            check(spaceOf(english) == (globe ? 3f : 4f), "英文空格 4 份，有地球键时 3 份");
         }
         // 交换语言键与数字键时，句点和逗号仍贴着空格。
         check(KeyboardActionRow.designEntries(KeyboardLayout.STANDARD_TOUCH_LAYOUT, false, true, false, true).stream()
                 .map(KeyboardActionRow.DesignEntry::slot).toList().equals(List.of(
-                    KeyboardActionRow.DesignSlot.LANGUAGE, KeyboardActionRow.DesignSlot.SYMBOL_PANEL,
-                    KeyboardActionRow.DesignSlot.PERIOD, KeyboardActionRow.DesignSlot.SPACE,
-                    KeyboardActionRow.DesignSlot.COMMA, KeyboardActionRow.DesignSlot.LAYER,
+                    KeyboardActionRow.DesignSlot.LANGUAGE, KeyboardActionRow.DesignSlot.LAYER,
+                    KeyboardActionRow.DesignSlot.SYMBOL_PANEL, KeyboardActionRow.DesignSlot.SPACE,
+                    KeyboardActionRow.DesignSlot.PERIOD,
                     KeyboardActionRow.DesignSlot.RETURN)),
             "交换语言键后英文句点仍在空格左边");
         // 九键（含数字页）、14 键、大千、手写和笔画不因英文改变；`english` 为假的重载就是中文底行。
@@ -590,10 +591,11 @@ public final class KeyboardActionRowSmoke {
                 new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LAYER, KeyboardActionRow.DESIGN_LAYER_WEIGHT),
                 new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.SYMBOL_PANEL,
                     KeyboardActionRow.DESIGN_SYMBOL_PANEL_WEIGHT),
-                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.ZERO, 5f),
+                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.SPACE, 4f),
+                new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.ZERO, 1f),
                 new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.LANGUAGE, KeyboardActionRow.DESIGN_LANGUAGE_WEIGHT),
                 new KeyboardActionRow.DesignEntry(KeyboardActionRow.DesignSlot.RETURN, KeyboardActionRow.DESIGN_RETURN_WEIGHT))),
-            "26-key number pad: back | 符 | 0 | 中 | return");
+            "26-key number pad: back | 符 | space | 0 | 中 | return");
         for (boolean globe : new boolean[] {false, true}) {
             for (boolean swap : new boolean[] {false, true}) {
                 for (int layout : layerFirst) {
@@ -613,13 +615,12 @@ public final class KeyboardActionRowSmoke {
                         "the globe stays right after the first key: " + label);
                     check(digits.indexOf(KeyboardActionRow.DesignSlot.SYMBOL_PANEL) == (globe ? 2 : 1),
                         "符 follows the back key as on the 26-key letter row: " + label);
-                    if (letters.contains(KeyboardActionRow.DesignSlot.SYMBOL_PANEL))
-                        check(letters.indexOf(KeyboardActionRow.DesignSlot.SYMBOL_PANEL)
-                                == digits.indexOf(KeyboardActionRow.DesignSlot.SYMBOL_PANEL),
-                            "符 keeps its slot: " + label);
+                    // 百度底行中/英在符左边，数字层符仍紧跟返回键，两层符的位置差一格。
                     check(digits.stream().filter(slot -> slot == KeyboardActionRow.DesignSlot.ZERO).count() == 1
-                            && !digits.contains(KeyboardActionRow.DesignSlot.SPACE),
-                        "one 0 replaces the space: " + label);
+                            && digits.contains(KeyboardActionRow.DesignSlot.SPACE)
+                            && digits.indexOf(KeyboardActionRow.DesignSlot.SPACE)
+                                < digits.indexOf(KeyboardActionRow.DesignSlot.ZERO),
+                        "space sits left of 0 (Baidu number pad): " + label);
                     List<KeyboardActionRow.DesignEntry> nine = KeyboardActionRow.designEntries(
                         KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, globe, swap, true);
                     check(pad.size() == nine.size() && Math.abs(total(pad) - KeyboardActionRow.ROW_SHARES) < 1e-4,

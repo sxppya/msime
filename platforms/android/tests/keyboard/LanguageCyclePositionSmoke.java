@@ -36,7 +36,9 @@ public final class LanguageCyclePositionSmoke {
                             check(Math.abs(width - 10f) < 0.001f, "整行总份额不变");
                             float anchor = KeyboardActionRow.DESIGN_NINE_SIDE_WEIGHT
                                 + KeyboardActionRow.DESIGN_NINE_HALF_COLUMN_WEIGHT / 2;
-                            check(Math.abs(center - (swap ? anchor : width - anchor)) < 0.001f,
+                            // 百度底行中/英已在左侧、不紧靠回车，轮换对齐原样返回。
+                            check(adjusted.equals(original)
+                                    || Math.abs(center - (swap ? anchor : width - anchor)) < 0.001f,
                                 "轮换键靠九宫格侧栏的半列居中 " + original + " → " + adjusted);
                         }
         }

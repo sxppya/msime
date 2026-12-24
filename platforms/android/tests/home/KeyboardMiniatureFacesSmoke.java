@@ -52,9 +52,9 @@ public final class KeyboardMiniatureFacesSmoke {
     public static void main(String[] args) {
         List<KeyboardMiniature.Key> twentySix = keys(KeyLayoutStylesPolicy.Kind.TWENTY_SIX, KeyboardLayout.STANDARD_TOUCH_LAYOUT,
             TouchKeyStyle.Row.STANDARD, Map.of(), false, 0);
-        // 字母角标与键盘相同（LetterHintTable，中文标点下）：Q 是 1，A 是 @。
+        // 字母角标与键盘相同（LetterHintTable 百度表，中文标点下）：Q 是 1，A 是 ！。
         check(find(twentySix, KeyFaceRole.LETTERS, "Q").face().corner().equals("1"), "Q carries 1");
-        check(find(twentySix, KeyFaceRole.LETTERS, "A").face().corner().equals("@"), "A carries @");
+        check(find(twentySix, KeyFaceRole.LETTERS, "A").face().corner().equals("！"), "A carries ！");
         check(find(twentySix, KeyFaceRole.LETTERS, "Q").fixedText()
             && find(twentySix, KeyFaceRole.LETTERS, "Q").slots().contains(KeyFaceSlot.BOTTOM), "Letters keep their hint slots");
         // 键面会变的键按规格的空闲状态画：⇧ 是图标，回车是 ↵ 加「换行」；它们的字不并进内容域。
@@ -89,10 +89,10 @@ public final class KeyboardMiniatureFacesSmoke {
             KeyboardLayout.STANDARD_TOUCH_LAYOUT, TouchKeyStyle.Row.STANDARD, Map.of("U", "gw / i"), true,
             KeyboardScheme.CANTONESE_SHUANGPIN, cantonese.engineScheme(), cantonese.shuangpinHintScheme(),
             cantonese.alternatePinyinHints(true, KeyboardLayout.STANDARD_TOUCH_LAYOUT));
-        check(find(cantoneseKeys, KeyFaceRole.LETTERS, "A").face().corner().equals("@")
-            && find(cantoneseKeys, KeyFaceRole.LETTERS, "S").face().corner().equals("#")
-            && find(cantoneseKeys, KeyFaceRole.LETTERS, "D").face().corner().equals("¥"),
-            "粤语双拼缩略图角标保持 @ # ¥，与真键盘一致");
+        check(find(cantoneseKeys, KeyFaceRole.LETTERS, "A").face().corner().equals("！")
+            && find(cantoneseKeys, KeyFaceRole.LETTERS, "S").face().corner().equals("@")
+            && find(cantoneseKeys, KeyFaceRole.LETTERS, "D").face().corner().equals("#"),
+            "粤语双拼缩略图角标保持 ！ @ #，与真键盘一致");
         check(find(cantoneseKeys, KeyFaceRole.LETTERS, "U").bottomHint().equals("gw / i"),
             "粤语双拼缩略图保留底部双拼提示");
 

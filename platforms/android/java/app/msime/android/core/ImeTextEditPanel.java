@@ -478,6 +478,35 @@ final class ImeTextEditPanel {
             select.setStateDescription(selecting ? "已开启，方向键延伸选区" : "已关闭");
     }
 
+    /**
+     * 百度 Z–M 下滑快捷：先结束组字再执行，与工具栏编辑快捷同一条收尾路径。
+     * 窗格打开键盘窗口调整；段首/段尾按段落（换行分段）移光标，读不到全文时退回 Home/End。
+     */
+    void performBaiduShortcut(BaiduSwipeShortcuts.Action action) {
+        if (action == null) return;
+        if (action == BaiduSwipeShortcuts.Action.WINDOW) {
+            if (s.session != 0 && s.hasEngineComposition()) s.command(2);
+            s.showKeyboardAdjust();
+            return;
+        }
+        InputConnection target = s.connection;
+        if (target == null || EditorPolicy.password(s.editorInputType)
+                && action != BaiduSwipeShortcuts.Action.PASTE
+                && action != BaiduSwipeShortcuts.Action.PARAGRAPH_START
+                && action != BaiduSwipeShortcuts.Action.PARAGRAPH_END) return;
+        if (s.session != 0 && s.hasEngineComposition()) s.command(2);
+        if (target != s.connection) return;
+        switch (action) {
+            case SELECT_ALL -> perform(TextEditPanelModel.Action.SELECT_ALL);
+            case CUT -> perform(TextEditPanelModel.Action.CUT);
+            case COPY -> perform(TextEditPanelModel.Action.COPY);
+            case PASTE -> perform(TextEditPanelModel.Action.PASTE);
+            case PARAGRAPH_START -> moveToLineEdge(target, TextEditPanelModel.Action.LINE_START);
+            case PARAGRAPH_END -> moveToLineEdge(target, TextEditPanelModel.Action.LINE_END);
+            case WINDOW -> { }
+        }
+    }
+
     /** 工具栏复用面板的菜单动作，不打开面板。组字结束时焦点可能已经换到另一个输入框。 */
     void performShortcut(ToolbarOrderPolicy.Item item) {
         InputConnection target = s.connection;

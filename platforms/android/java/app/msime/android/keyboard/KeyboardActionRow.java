@@ -211,9 +211,12 @@ public final class KeyboardActionRow {
             entries.add(new DesignEntry(DesignSlot.RETURN, DESIGN_NINE_SIDE_WEIGHT));
             return withSpaceFill(entries);
         } else if (usesCommaSecondaryPeriod(touchLayout)) {
-            // 26 键把符号入口放在数字入口之后，逗号放在空格右边；标准底行在空格左边另放句号。
+            // 百度底行：123 |（地球）| 中/英 | 符 | 空格 | 。 | 回车（中/英与回车在行尾追加时补齐，
+            // 这里先排 123、地球、符、空格、句号，中/英由 languageBeforeSpace 的同类挪动放到符左边）。
+            // 样式变体保留各自的键，只把中/英位置统一到空格左边。
             entries.add(new DesignEntry(DesignSlot.LAYER, DESIGN_LAYER_WEIGHT));
             if (globe) entries.add(new DesignEntry(DesignSlot.GLOBE, DESIGN_GLOBE_WEIGHT));
+            entries.add(new DesignEntry(DesignSlot.LANGUAGE, DESIGN_LANGUAGE_WEIGHT));
             if (style == TouchKeyStyle.Row.LONG_SPACE) {
                 entries.add(new DesignEntry(DesignSlot.COMMA, DESIGN_PUNCTUATION_WEIGHT));
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
@@ -229,9 +232,8 @@ public final class KeyboardActionRow {
             } else {
                 // 中文和英文标准底行使用同一排，切换时每个键的位置和宽度都不变。
                 entries.add(new DesignEntry(DesignSlot.SYMBOL_PANEL, DESIGN_SYMBOL_PANEL_WEIGHT));
-                entries.add(new DesignEntry(DesignSlot.PERIOD, DESIGN_PUNCTUATION_WEIGHT));
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
-                entries.add(new DesignEntry(DesignSlot.COMMA, DESIGN_PUNCTUATION_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.PERIOD, DESIGN_PUNCTUATION_WEIGHT));
             }
         } else {
             // 14 键、18 键和大千注音：逗号句号在空格两侧。
@@ -254,7 +256,8 @@ public final class KeyboardActionRow {
                 }
             }
         }
-        entries.add(new DesignEntry(DesignSlot.LANGUAGE, DESIGN_LANGUAGE_WEIGHT));
+        if (entries.stream().noneMatch(entry -> entry.slot() == DesignSlot.LANGUAGE))
+            entries.add(new DesignEntry(DesignSlot.LANGUAGE, DESIGN_LANGUAGE_WEIGHT));
         entries.add(new DesignEntry(DesignSlot.RETURN, DESIGN_RETURN_WEIGHT));
         return withSpaceFill(entries);
     }

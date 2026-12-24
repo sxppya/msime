@@ -42,9 +42,9 @@ public final class TouchKeyStyle {
         /** 设置页列出的三种排法，按这个次序。 */
         public static final List<NumberPadSpace> CHOICES = List.of(RIGHT_COLUMN, AFTER_ZERO, BEFORE_ZERO);
 
-        /** 实际画哪一种：`platform_default` 换成 Android 原来的 {@link #RIGHT_COLUMN}。 */
+        /** 实际画哪一种：`platform_default` 按百度数字键盘换成 {@link #BEFORE_ZERO}（空格在 0 左边）。 */
         public NumberPadSpace resolved() {
-            return this == PLATFORM_DEFAULT ? RIGHT_COLUMN : this;
+            return this == PLATFORM_DEFAULT ? BEFORE_ZERO : this;
         }
 
         /** 空格是否在右列：数字层右列最下面一格放空格，底行没有空格。 */

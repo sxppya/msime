@@ -37,9 +37,9 @@ public final class NineKeySidebarPolicy {
     /** 右侧大回车样式（{@link TouchKeyStyle.Row#TALL_RETURN}）去掉了右列的 ！，它接在字母键面出厂符号的末尾（{@link #letterSymbols(List, boolean)}）；自定义的符号表原样使用。 */
     public static final List<String> TALL_RETURN_LETTER_SYMBOLS =
         List.of("，", "。", "？", "！");
-    /** 数字键面的默认符号：先是四则运算和算式里常用的半角符号，中文标点（含原来在右列的 ！）排在后面。 */
+    /** 数字键面的默认符号：百度数字键盘左列四则运算 + - × ÷，其余常用符号滚动可见。 */
     public static final List<String> DEFAULT_DIGIT_SYMBOLS =
-        List.of("+", "-", "*", "/", "=", "%", "(", ")", ":", "@", "，", "。", "？", "！");
+        List.of("+", "-", "×", "÷", "=", "%", "(", ")", ":", "@", "，", "。", "？", "！");
     /** 编辑页可直接加入的常用符号，三端逐项相同（iOS、共享设置页照抄这张表）。 */
     public static final List<String> ADDABLE_SYMBOLS = List.of(
         "，", "。", "？", "！", "、", "；", "：", "…", "……", "—", "·",

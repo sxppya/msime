@@ -543,6 +543,13 @@ final class ImeBottomRow {
             s.imeStyler.styleButton(period, false);
             s.bindCountedAction(period, () -> s.type('.'));
             period.setOnLongClickListener(ignored -> {
+                if (s.dedicatedEnglish) {
+                    // 百度英文底行标点键：点按 .、长按 !，角标画 !。
+                    s.imeKeyFeedback.playFeedback(period);
+                    s.countKey(period);
+                    s.type('!');
+                    return true;
+                }
                 if (s.handwritingMarksShown()) {
                     s.imeKeyFeedback.playFeedback(period);
                     s.countKey(period);
@@ -613,7 +620,8 @@ final class ImeBottomRow {
         boolean options = showsChinesePeriodOptions();
         // 句号沿用字体里的大小和基线位置，避免放大居中后看起来像圆圈。
         periodButton.setText(periodFace);
-        periodButton.setCornerHint(exclamation ? s.symbolFace("!") : options ? "⋯" : "");
+        periodButton.setCornerHint(exclamation || s.dedicatedEnglish ? s.symbolFace("!")
+            : options ? "⋯" : "");
         periodButton.setContentDescription("按键 " + periodFace + (exclamation ? "；长按输入叹号"
             : options ? "；长按选择标点" : ""));
         // type('.') 没有会话时也会直接上屏字面句点（密码框等），与旁边的逗号键一致。

@@ -278,6 +278,13 @@ final class ImeLetterRows {
      *
      * @param input 键的字母，提示字符按它查 {@link LetterHintTable}；null 时这个键没有角标、长按和滑动，只有补点按
      */
+    /** 百度布局此刻是否生效（全拼/英文标准 26 键）：上滑出字、下滑 Z–M 编辑快捷。 */
+    boolean baiduLayoutActive() {
+        int scheme = s.view == null ? -1 : InputViewValuePolicy.scheme(s.view, -1);
+        String mode = s.view == null ? "none" : InputViewValuePolicy.textOr(s.view, "local_mode", "none");
+        return BaiduSwipeShortcuts.active(s.dedicatedEnglish, scheme, s.displayedTouchLayout(s.view), mode);
+    }
+
     private void bindLetterGestures(Button key, String input) {
         final String hint = LetterHintTable.hint(input);
         final GridKeyGesturePolicy.Gesture[] gesture = {new GridKeyGesturePolicy.Gesture(null, hint != null, false)};
@@ -305,10 +312,15 @@ final class ImeLetterRows {
                 case MotionEvent.ACTION_DOWN -> {
                     // 反方向打开选项只在中文；每次按下按当前状态重建。
                     boolean chinese = !s.dedicatedEnglish && !s.letterCaseSchemeActive();
-                    current = new GridKeyGesturePolicy.Gesture(null, hint != null, chinese && hint != null);
+                    boolean baidu = baiduLayoutActive();
+                    boolean shortcut = baidu && BaiduSwipeShortcuts.action(input) != null;
+                    current = new GridKeyGesturePolicy.Gesture(null, hint != null,
+                        chinese && hint != null && !shortcut, shortcut);
                     gesture[0] = current;
-                    String direction = touchPreference(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS)
-                        ? s.localSettings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION) : null;
+                    // 百度布局固定上滑出字、下滑快捷，不跟「滑动方向」设置走；开关仍可关掉两种滑动。
+                    String direction = !touchPreference(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS) ? null
+                        : baidu ? SwipeHintPolicy.UP
+                        : s.localSettings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION);
                     current.start(event.getPointerId(0), DimensionPolicy.fromPixels(s, event.getX()),
                         DimensionPolicy.fromPixels(s, event.getY()), direction,
                         s.localSettings.integer(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE), candidateTapsOnly());
@@ -364,6 +376,8 @@ final class ImeLetterRows {
                     s.imeKeyFeedback.playFeedback(key);
                     s.countKey(key);
                     if (mode == GridKeyGesturePolicy.Mode.SYMBOL) s.imeLayoutRows.commitLetterHint(input);
+                    else if (mode == GridKeyGesturePolicy.Mode.SHORTCUT)
+                        s.imeTextEditPanel.performBaiduShortcut(BaiduSwipeShortcuts.action(input));
                     return true;
                 }
                 case MotionEvent.ACTION_CANCEL -> {
@@ -384,7 +398,10 @@ final class ImeLetterRows {
         if (gesture.consumed()) key.removeCallbacks(hold);
         switch (gesture.mode()) {
             case SYMBOL -> showSwipePreview(key, letterHintFace(input), false);
-            case DISARMED -> showSwipePreview(key, letterHintFace(input), true);
+            case SHORTCUT -> showSwipePreview(key, BaiduSwipeShortcuts.label(input), false);
+            case DISARMED -> showSwipePreview(key,
+                BaiduSwipeShortcuts.action(input) != null && gesture.disarmedShortcut()
+                    ? BaiduSwipeShortcuts.label(input) : letterHintFace(input), true);
             case OPTIONS -> {
                 hideKeyPreview(key);
                 s.imeLayoutRows.showLetterOptions(key, input);

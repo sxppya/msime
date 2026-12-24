@@ -71,7 +71,7 @@ public final class NineKeySidebarPolicySmoke {
     /** #5590：数字键面的左栏先给四则运算符号，叹号挪到后面，滚动才看得到。 */
     private static void digitDefaults() {
         List<String> digits = NineKeySidebarPolicy.DEFAULT_DIGIT_SYMBOLS;
-        check(digits.subList(0, 4).equals(List.of("+", "-", "*", "/")), "the digit rail opens with the four operators");
+        check(digits.subList(0, 4).equals(List.of("+", "-", "×", "÷")), "the digit rail opens with the four operators");
         check(digits.indexOf("！") >= NineKeySidebarPolicy.VISIBLE_ROWS, "！ moved into the rail below the first screen");
         check(!digits.contains("."), "the decimal point has its own key in the right column");
         check(digits.size() == digits.stream().distinct().count(), "no symbol is repeated");

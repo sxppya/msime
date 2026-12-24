@@ -31,13 +31,13 @@ public final class NumberPadPunctuationSmoke {
         List<String> defaults = NineKeySidebarPolicy.DEFAULT_DIGIT_SYMBOLS;
         check(NumberPadPunctuation.symbols(defaults, chinese) == defaults, "Chinese keeps the table as is");
         List<String> english = NumberPadPunctuation.symbols(defaults, ascii);
-        check(english.equals(List.of("+", "-", "*", "/", "=", "%", "(", ")", ":", "@", ",", ".", "?", "!")),
+        check(english.equals(List.of("+", "-", "×", "÷", "=", "%", "(", ")", ":", "@", ",", ".", "?", "!")),
             "English digit sidebar: " + english);
         for (String symbol : english)
             for (int index = 0; index < symbol.length(); index++)
-                check(symbol.charAt(index) < 0x80, "no full-width punctuation in English: " + symbol);
+                check(symbol.charAt(index) < 0x80 || "×÷".contains(symbol), "no full-width punctuation in English: " + symbol);
         List<String> kana = NumberPadPunctuation.symbols(defaults, japanese);
-        check(kana.equals(List.of("+", "-", "*", "/", "=", "%", "(", ")", ":", "@", "、", "。", "？", "！")),
+        check(kana.equals(List.of("+", "-", "×", "÷", "=", "%", "(", ")", ":", "@", "、", "。", "？", "！")),
             "Japanese digit sidebar: " + kana);
 
         // 自定义表同样换写法；换完相同的符号只留第一个。
@@ -51,7 +51,7 @@ public final class NumberPadPunctuationSmoke {
         check(NumberPadPunctuation.ASCII_EXTRAS.equals(List.of("@", ":", ";", "(", ")", "'", "\"", "$")),
             "ASCII extras order: " + NumberPadPunctuation.ASCII_EXTRAS);
         List<String> asciiPad = NumberPadPunctuation.symbols(defaults, ascii, false);
-        check(asciiPad.equals(List.of("+", "-", "*", "/", "=", "%", "(", ")", ":", "@", ",", ".", "?", "!",
+        check(asciiPad.equals(List.of("+", "-", "×", "÷", "=", "%", "(", ")", ":", "@", ",", ".", "?", "!",
             ";", "'", "\"", "$")), "ASCII digit sidebar with extras: " + asciiPad);
         check(asciiPad.size() == new java.util.LinkedHashSet<>(asciiPad).size(), "extras never duplicate a key: " + asciiPad);
         check(asciiPad.size() <= NineKeySidebarPolicy.MAX_SYMBOLS, "extras stay within the table limit");

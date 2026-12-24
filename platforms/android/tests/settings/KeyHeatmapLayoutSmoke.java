@@ -81,8 +81,8 @@ public final class KeyHeatmapLayoutSmoke {
         bottom(rows.get(3), KeyboardLayout.STANDARD_TOUCH_LAYOUT);
         // 标准底行在空格左边画句号键：句号的次数落在这一格，不再列进「其他键」；没有句号键的表情键样式仍列在那里。
         check(!KeyHeatmapLayout.sharedIds(rows).contains("Period"), "only one key on the 26-key heatmap counts Period");
-        check(KeyHeatmapLayout.others(Map.of("Period", 2L, "Comma", 1L), rows).isEmpty(),
-            "the standard 26-key heatmap draws both 。 and ，");
+        check(KeyHeatmapLayout.others(Map.of("Period", 2L, "Comma", 1L), rows).equals(List.of("Comma")),
+            "百度底行只有句号键，逗号列进其他键");
         check(KeyHeatmapLayout.others(Map.of("Period", 2L, "Comma", 1L), KeyHeatmapLayout.soft(TouchKeyStyle.Row.EMOJI, false))
             .equals(List.of("Period")), "a row style without the period key lists Period under 其他键");
     }
@@ -131,12 +131,12 @@ public final class KeyHeatmapLayoutSmoke {
             check(row.get(index).weight() == entries.get(index).weight(), "action key " + index + " is as wide as on the keyboard");
         }
         boolean comma = KeyboardActionRow.usesCommaSecondaryPeriod(touchLayout);
-        check(faces(row).equals(comma ? List.of("123", "符", "。", "空格", "，", "中", "↵")
+        check(faces(row).equals(comma ? List.of("123", "中", "符", "空格", "。", "↵")
             : List.of("符", "123", "空格", "中", "↵")), "底行键面跟随实际布局");
         List<List<String>> ids = new ArrayList<>(row.size());
         for (Key key : row) ids.add(key.ids());
-        check(ids.equals(comma ? List.of(List.of("SoftLayer"), List.of("SoftSymbol"), List.of("Period"), List.of("Space"),
-            List.of("Comma"), List.of("SoftLanguage"), List.of("Enter"))
+        check(ids.equals(comma ? List.of(List.of("SoftLayer"), List.of("SoftLanguage"), List.of("SoftSymbol"), List.of("Space"),
+            List.of("Period"), List.of("Enter"))
             : List.of(List.of("SoftSymbol"), List.of("SoftLayer"), List.of("Space"), List.of("SoftLanguage"),
             List.of("Enter"))), "底行按键统计跟随实际布局");
     }
@@ -172,9 +172,9 @@ public final class KeyHeatmapLayoutSmoke {
             styledBottom(rows.get(rows.size() - 1), KeyboardLayout.STANDARD_TOUCH_LAYOUT, style);
         }
         check(faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.COMMA_PERIOD, false)))
-                .equals(List.of("123", "符", "，", "空格", "。", "中", "↵"))
-            && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.LONG_SPACE, false))).equals(List.of("123", "，", "空格", "中", "↵"))
-            && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.EMOJI, false))).equals(List.of("123", "😀", "空格", "，", "中", "↵")),
+                .equals(List.of("123", "中", "符", "，", "空格", "。", "↵"))
+            && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.LONG_SPACE, false))).equals(List.of("123", "中", "，", "空格", "↵"))
+            && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.EMOJI, false))).equals(List.of("123", "中", "😀", "空格", "，", "↵")),
             "26-key bottom rows as each style draws them");
         for (TouchKeyStyle.Row style : TouchKeyStyle.NINE_KEY_ROWS) {
             // 右侧大回车改的是整个外框，见 tallReturn()。
@@ -201,7 +201,7 @@ public final class KeyHeatmapLayoutSmoke {
             "with them both are drawn");
         // 「中/英键放在空格左边」（#10228）：热力图底行与键盘按同一条规则重排，只换次序，记的 id 不变；字母和九宫格不动。
         check(faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.STANDARD, false, false, true)))
-                .equals(List.of("123", "符", "中", "。", "空格", "，", "↵"))
+                .equals(List.of("123", "中", "符", "空格", "。", "↵"))
             && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.COMMA_PERIOD, false, true, true)))
                 .equals(List.of("符", "123", "中", "，", "空格", "。", "↵"))
             && faces(last(KeyHeatmapLayout.nine(TouchKeyStyle.Row.STANDARD, true))).equals(List.of("符", "123", "中", "空格", "↵"))
