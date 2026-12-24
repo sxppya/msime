@@ -68,6 +68,17 @@ final class ReorderPolicy {
     }
 
     /**
+     * 被拖行落到 `to` 位后在新布局里的上沿（与 `tops` 同一坐标系）：朝下挪时它贴在原来 `to` 行的下沿减去自己高度处，朝上挪时贴在原来 `to` 行的上沿。各行高度可以不同（常用语一条带分类行、备注行数不一），落位动画的剩余位移按它算，不能按行数乘被拖行高度。
+     *
+     * @param tops 拿起时各行在布局里的上沿，与表同序
+     * @param heights 拿起时各行的高度，与表同序
+     */
+    static float slotTop(float[] tops, float[] heights, int from, int to) {
+        if (from < 0 || from >= tops.length || to < 0 || to >= tops.length) return 0;
+        return to > from ? tops[to] + heights[to] - heights[from] : tops[to];
+    }
+
+    /**
      * 拖动时手指贴近滚动区上下边缘，每一帧让滚动区滚多少（像素，负数朝上）：进入边缘带越深滚得越快，到边缘外就是最快的 `maxStep`；不在边缘带里是 0。能不能再往那个方向滚由调用方判断。
      *
      * @param y 手指的屏幕纵坐标

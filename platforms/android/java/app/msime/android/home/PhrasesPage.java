@@ -3,13 +3,20 @@ package app.msime.android.home;
 import app.msime.android.UiText;
 import app.msime.android.DimensionPolicy;
 
+import android.content.Context;
 import android.text.InputType;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import androidx.annotation.Nullable;
 import app.msime.android.CommonPhrasesStore;
 import app.msime.android.CommunityRequest;
+import app.msime.android.ImageViewPolicy;
+import app.msime.android.LayoutPolicy;
+import app.msime.android.ThemeColorPolicy;
 import app.msime.android.ViewPolicy;
 
 /**
@@ -56,26 +63,84 @@ public final class PhrasesPage extends ReloadingDetailPage {
         GroupCard list = GroupCard.add(target, UiText.label("常用语")).help(UiText.label("在键盘「常用语」面板中，点一下即可发送。"));
         if (current.phrases().isEmpty()) {
             list.note(UiText.label("还没有常用语。添加以后，在键盘的「常用语」面板里点一下就能发送。"));
+        } else {
+            // 长按一条拖动排序（整条含分类行一起浮起、其余让位、贴边自动滚动，拖动由 ReorderList 管）；松手把新位次经 CommonPhrasesStore.move 落盘，键盘面板读同一份列表、按同一顺序显示。排序是全列表顺序，分类内相对顺序随之而变。
+            ReorderList<CommonPhrasesStore.Phrase> reorder = new ReorderList<>(requireContext(),
+                current.phrases(), (phrase, index) -> phraseRow(current, phrase),
+                (from, to) -> movePhrase(current.phrases().get(from), to));
+            list.addView(reorder.view());
+            list.help(UiText.label("点一条常用语可以修改，长按拖动排序。"));
         }
-        for (CommonPhrasesStore.Phrase phrase : current.phrases()) {
-            GroupCard.Row row = list.button(phrase.text(),
-                phrase.note().isEmpty() ? null : "备注：" + phrase.note(), "删除", () -> remove(phrase));
-            row.setSubtitleMaxLines(2);
-            // 点整行修改这一条（#5673）；行尾的「删除」按钮自己响应，不会连带打开修改框。
-            ViewPolicy.makeClickable(row.view(), requireContext(), () -> showEditDialog(phrase));
-            row.view().setContentDescription(phrase.text() + (phrase.note().isEmpty() ? "" : "，备注：" + phrase.note()) + "，点按修改");
-            if (!current.categories().isEmpty()) {
-                GroupCard.Row category = list.nav(UiText.label("分类"), null, current.categoryName(phrase.category()),
-                    () -> chooseCategory(phrase));
-                category.view().setContentDescription("设置常用语分类 " + phrase.text());
-            }
-        }
-        if (!current.phrases().isEmpty()) list.help(UiText.label("点一条常用语可以修改。"));
         GroupCard add = GroupCard.add(target, null);
         add.button(UiText.label("添加常用语"), null, "添加", this::showAddDialog);
         // 社区短语包装进来就在这一页里；浏览和添加在社区短语的完整列表里，表达页的「发现短语」也通向那里。
         add.nav(UiText.label("浏览社区短语包"), null, null,
             () -> CommunityFragment.browse(requireContext(), CommunityRequest.Kind.PHRASE)).help(UiText.label("别人分享的短语包，添加后出现在这里"));
+    }
+
+    /**
+     * 一条常用语的整块：正文行（正文、备注、删除）加分类行（有分类时），与原来两行 GroupCard 的样子一致。正文行点按修改、长按拖动排序；删除按钮和分类行自己响应，不会连带修改或拖动。
+     */
+    private ReorderList.Row phraseRow(CommonPhrasesStore.Document current, CommonPhrasesStore.Phrase phrase) {
+        Context context = requireContext();
+        LinearLayout block = LayoutPolicy.column(context);
+        LinearLayout line = LayoutPolicy.row(context);
+        ViewPolicy.setCenteredVertically(line);
+        ViewPolicy.setRowMinimumHeight(context, line);
+        ViewPolicy.setRowPadding(context, line);
+        LinearLayout texts = LayoutPolicy.column(context);
+        TextView title = ViewPolicy.styledLabel(context, phrase.text(), Ui.TEXT_ROW_TITLE, 400,
+            ThemeColorPolicy.text(context));
+        texts.addView(title, LayoutPolicy.wrapParams());
+        if (!phrase.note().isEmpty()) {
+            TextView note = ViewPolicy.styledLabel(context, "备注：" + phrase.note(),
+                Ui.TEXT_ROW_SUBTITLE, 400, ThemeColorPolicy.subText(context));
+            ViewPolicy.setMaxLinesEllipsized(note, 2);
+            LinearLayout.LayoutParams noteParams = LayoutPolicy.wrapParams();
+            noteParams.topMargin = DimensionPolicy.pixels(context, 1);
+            texts.addView(note, noteParams);
+        }
+        line.addView(texts, LayoutPolicy.weightedWrapParams(1f));
+        TextView delete = HomeButtonPolicy.tonalButton(context, "删除", "删除，" + phrase.text(), 500,
+            () -> remove(phrase));
+        line.addView(delete, LayoutPolicy.rowGapParams(context, Ui.ROW_GAP));
+        // 点整行修改这一条（#5673）；行尾的「删除」按钮自己响应，不会连带打开修改框。长按同一行拖动排序，由 ReorderList 接管。
+        ViewPolicy.makeClickable(line, context, () -> showEditDialog(phrase));
+        block.addView(line, LayoutPolicy.matchWidthWrapParams());
+        if (!current.categories().isEmpty()) {
+            LinearLayout category = LayoutPolicy.row(context);
+            ViewPolicy.setCenteredVertically(category);
+            ViewPolicy.setRowMinimumHeight(context, category);
+            ViewPolicy.setRowPadding(context, category);
+            TextView label = ViewPolicy.styledLabel(context, UiText.label("分类"), Ui.TEXT_ROW_TITLE, 400,
+                ThemeColorPolicy.text(context));
+            category.addView(label, LayoutPolicy.weightedWrapParams(1f));
+            TextView value = ViewPolicy.trailingValue(context, current.categoryName(phrase.category()),
+                Ui.TEXT_ROW_TITLE, ThemeColorPolicy.subText(context));
+            category.addView(value, LayoutPolicy.rowGapParams(context, Ui.ROW_GAP));
+            ImageView chevron = ImageViewPolicy.chevron(context, ThemeColorPolicy.subText(context));
+            LinearLayout.LayoutParams chevronParams = LayoutPolicy.squareParams(context, Ui.CHEVRON_SIZE);
+            chevronParams.setMarginStart(DimensionPolicy.pixels(context, 6));
+            category.addView(chevron, chevronParams);
+            ViewPolicy.makeClickable(category, context, () -> chooseCategory(phrase));
+            category.setContentDescription("设置常用语分类 " + phrase.text());
+            block.addView(category, LayoutPolicy.matchWidthWrapParams());
+        }
+        return new ReorderList.Row(block, LayoutPolicy.matchWidthWrapParams(), null, line, position ->
+            line.setContentDescription(ReorderPolicy.positionDescription(position) + "，" + phrase.text()
+                + (phrase.note().isEmpty() ? "" : "，备注：" + phrase.note()) + "，点按修改，长按拖动排序"));
+    }
+
+    /** 拖动落位后落盘：整份列表的新位次交给共享存储，失败就提示并重读，列表回到存着的顺序。 */
+    private void movePhrase(CommonPhrasesStore.Phrase phrase, int index) {
+        HostTask.run(this, context -> CommonPhrasesStore.move(context, phrase.id(), index), result -> {
+            if (result != null && result.ok()) apply(result);
+            else {
+                MsToast.show(requireContext(),
+                    result == null ? CommonPhrasesStore.failureMessage("") : result.failure());
+                reload();
+            }
+        });
     }
 
     private void editCategory(@Nullable CommonPhrasesStore.Category category) {

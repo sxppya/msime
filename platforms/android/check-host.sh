@@ -1508,6 +1508,17 @@ if rg -q 'ItemTouchHelper|RecyclerView' "$reorder_list" \
   echo "Android ReorderList must drag from the handle (translationY, layout midlines, edge-scrolling the sheet, restoring the row background after the drop), keep 上移 / 下移 and the 第 N 项 position on the handle for screen readers and Alt+Up / Alt+Down for keyboards, and keep a 48 dp handle" >&2
   exit 1
 fi
+# 常用语管理页长按拖动排序：整条（含分类行）经 ReorderList 长按模式拖动，松手经 CommonPhrasesStore.move 落盘（键盘面板读同一份列表同序显示），失败重读；点按修改、删除、分类选择不被拖动吞掉。变高行的落位按 ReorderPolicy.slotTop 算，由 ReorderPolicySmoke 覆盖。
+phrases_page="$repo_root/platforms/android/java/app/msime/android/home/PhrasesPage.java"
+if ! rg -qF 'new ReorderList<>(requireContext(),' "$phrases_page" \
+  || ! rg -qF '(from, to) -> movePhrase(current.phrases().get(from), to)' "$phrases_page" \
+  || ! rg -qF 'CommonPhrasesStore.move(context, phrase.id(), index)' "$phrases_page" \
+  || ! rg -qF 'handle.setOnLongClickListener(touched -> {' "$reorder_list" \
+  || ! rg -qF 'ReorderPolicy.slotTop(tops, heights, from, to)' "$reorder_list" \
+  || ! rg -qF 'if (onOrderChanged != null && from != to) onOrderChanged.accept(from, to);' "$reorder_list"; then
+  echo "Android phrases page must long-press drag through ReorderList and persist the new position via CommonPhrasesStore.move" >&2
+  exit 1
+fi
 # 「中/英键放在空格左边」（#10228，`touch_language_key_side`）：排法由 TouchKeyStyleSmoke 覆盖，预览与高亮由 KeyLayoutStylesPolicySmoke 覆盖，这里钉住接线：底行签名带着它、字母层底行和数字九宫格都按它排；右侧大回车九宫格下方那一行按它排，变了经 tallReturnStale 整块重建；设置页三个分段都显示这个开关（不在 26 键的 if 里，排在互换开关之后），改它先重画预览再写 left / right；热力图跟着画；设置搜索登记了标题。
 if ! rg -qF 'boolean languageLeft = s.languageKeyLeft;' "$bottom_row_file" \
   || ! rg -qF '+ ":" + numberPadSpace.resolved() + ":" + languageLeft' "$bottom_row_file" \

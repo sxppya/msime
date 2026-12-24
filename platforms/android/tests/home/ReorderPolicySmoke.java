@@ -89,6 +89,16 @@ public final class ReorderPolicySmoke {
             && ReorderPolicy.scrollTowardRoom(16, -40, -40, 120) == 16, "the other direction still scrolls");
         check(ReorderPolicy.scrollTowardRoom(16, 80, -40, 120) == 16, "with room left it keeps scrolling");
         check(ReorderPolicy.scrollTowardRoom(0, 120, -40, 120) == 0, "no step stays no step");
+
+        // 各行高度不同（常用语带分类行、备注行数不一）：高 100、60、80、60，上沿 0、100、160、240。
+        float[] tops = {0, 100, 160, 240};
+        float[] heights = {100, 60, 80, 60};
+        check(ReorderPolicy.slotTop(tops, heights, 0, 2) == 140, "dragging a tall row down lands flush under the target row");
+        check(ReorderPolicy.slotTop(tops, heights, 3, 1) == 100, "dragging up lands on the target row's top");
+        check(ReorderPolicy.slotTop(tops, heights, 1, 1) == 100, "dropping in place keeps the top");
+        check(ReorderPolicy.slotTop(tops, heights, 0, 3) == 200, "dragging to the bottom ends at the list bottom");
+        check(ReorderPolicy.slotTop(tops, heights, -1, 0) == 0 && ReorderPolicy.slotTop(tops, heights, 0, 4) == 0,
+            "out-of-range slots have no top");
         System.out.println("ReorderPolicySmoke ok");
     }
 

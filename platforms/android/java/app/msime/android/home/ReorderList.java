@@ -23,11 +23,12 @@ import app.msime.android.ThemeColorPolicy;
 import app.msime.android.ViewPolicy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 
 /**
- * 排序面板里一列可拖动排序的行的控制器（#10392、#10546），「文本编辑按键顺序」「符号分类顺序」「按钮顺序」和「九键左侧符号」编辑页共用：按住把手立即拖动，被拖的行浮起跟着手指走，其余行滑开让位，序号随位次实时变化，贴近面板上下边缘时面板自动滚动；读屏用户在把手的操作菜单里用「上移」「下移」，实体键盘和方向键用户让把手拿到焦点后按 Alt+↑ / Alt+↓。
+ * 排序面板里一列可拖动排序的行的控制器（#10392、#10546），「文本编辑按键顺序」「符号分类顺序」「按钮顺序」和「九键左侧符号」编辑页共用：按住把手立即拖动，被拖的行浮起跟着手指走，其余行滑开让位，序号随位次实时变化，贴近面板上下边缘时面板自动滚动；读屏用户在把手的操作菜单里用「上移」「下移」，实体键盘和方向键用户让把手拿到焦点后按 Alt+↑ / Alt+↓。常用语管理页没有把手：长按一条拿起拖动（{@link Row#dragSurface} 是长按的那一行，整条含分类行一起浮起），松手经回调把新位次交给调用方落盘，读屏的「上移」「下移」挂在长按行上。
  *
  * <p>控制器只管拖动，不管行里画什么：行由调用方的 {@link RowFactory} 画好，交回整行、行里的把手（用 {@link #addHandle} 加进行里）和一个按位次改写可见序号与读屏描述的回调。只有名称的行用 {@link #ReorderList(Context, List, Function)}，画成「序号. 名称 + 把手」。
  *
@@ -50,10 +51,16 @@ final class ReorderList<T> {
      *
      * @param row 整行，拖动时浮起、平移的就是它
      * @param params 整行加进列表时的布局参数，行高由调用方定
-     * @param handle 行里的拖动把手（{@link #addHandle} 加的那个），触摸拖动、读屏操作、位次状态和 Alt+↑ / Alt+↓ 都挂在它上面
+     * @param handle 行里的拖动把手（{@link #addHandle} 加的那个），触摸拖动、读屏操作、位次状态和 Alt+↑ / Alt+↓ 都挂在它上面；长按拖动的行没有把手，为 null
+     * @param dragSurface 长按拿起拖动的那块（常用语的正文行）；有把手的行就是把手本身
      * @param renumber 按这一行此刻的位次（从 0 数）改写可见序号和读屏描述；拖动途中随落点反复调用
      */
-    record Row(LinearLayout row, LinearLayout.LayoutParams params, ImageView handle, IntConsumer renumber) {}
+    record Row(LinearLayout row, LinearLayout.LayoutParams params, @androidx.annotation.Nullable ImageView handle,
+            View dragSurface, IntConsumer renumber) {
+        Row(LinearLayout row, LinearLayout.LayoutParams params, ImageView handle, IntConsumer renumber) {
+            this(row, params, handle, handle, renumber);
+        }
+    }
 
     /** 画第 `index` 项的一行。整表变了或锁定状态变了都会重画，每次重画逐项调用一次。 */
     interface RowFactory<T> {
@@ -62,6 +69,8 @@ final class ReorderList<T> {
 
     private final Context context;
     private final RowFactory<T> factory;
+    /** 长按拖动松手（或读屏挪一格）后把原位与新位交给调用方落盘；为 null 时是面板草稿模式，只改 {@link #items} 等调用方保存。 */
+    @androidx.annotation.Nullable private final BiConsumer<Integer, Integer> onOrderChanged;
     private final LinearLayout rows;
     private final List<Row> rowViews = new ArrayList<>();
     private final Runnable autoScroll = this::autoScrollStep;
@@ -76,6 +85,9 @@ final class ReorderList<T> {
     private int rowsTopAtDown;
     /** 拿起时各行在布局里的中线，判断落点只看它们。 */
     private float[] centers = new float[0];
+    /** 拿起时各行的上沿与高度，落位动画按 {@link ReorderPolicy#slotTop} 算剩余位移（各行高度可以不同）。 */
+    private float[] tops = new float[0];
+    private float[] heights = new float[0];
     private NestedScrollView scroller;
 
     /**
@@ -89,8 +101,17 @@ final class ReorderList<T> {
 
     /** @param factory 画行；行里的序号、读屏描述和其余控件都由它管 */
     ReorderList(Context context, List<T> items, RowFactory<T> factory) {
+        this(context, items, factory, null);
+    }
+
+    /**
+     * 长按拖动模式（常用语管理页）：行没有把手，长按 {@link Row#dragSurface} 拿起整行拖动；松手位次变了就回调 `onOrderChanged`（原位、新位）让调用方落盘，草稿顺序同时已按新位排好。
+     */
+    ReorderList(Context context, List<T> items, RowFactory<T> factory,
+            @androidx.annotation.Nullable BiConsumer<Integer, Integer> onOrderChanged) {
         this.context = context;
         this.factory = factory;
+        this.onOrderChanged = onOrderChanged;
         this.items = List.copyOf(items);
         rows = LayoutPolicy.column(context);
         render();
@@ -153,11 +174,30 @@ final class ReorderList<T> {
     @SuppressLint("ClickableViewAccessibility")
     private void addRow(int index) {
         Row views = factory.create(items.get(index), index);
-        ImageView handle = views.handle();
-        ViewPolicy.setEnabledWithAlpha(handle, !locked, 0.38f);
+        // 有把手时拖动与读屏操作挂把手；长按模式没有把手，挂长按行本身。
+        View handle = views.handle() != null ? views.handle() : views.dragSurface();
+        if (views.handle() != null) ViewPolicy.setEnabledWithAlpha(handle, !locked, 0.38f);
         rows.addView(views.row(), views.params());
         rowViews.add(views);
-        handle.setOnTouchListener((touched, event) -> handleDrag(views, event));
+        if (views.handle() != null) {
+            handle.setOnTouchListener((touched, event) -> handleDrag(views, event));
+        } else {
+            // 长按拿起：按下先记手指位置但不消费，点按（修改）和滚动照常；长按成立才开始拖，之后的移动与松手由这里接管，长按返回 true 也不会连带触发点按。删除、分类等子控件自己消费按下，不会误触发长按。
+            handle.setOnTouchListener((touched, event) -> {
+                if (dragged == views) return handleDrag(views, event);
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    downRawY = event.getRawY();
+                    lastRawY = downRawY;
+                }
+                return false;
+            });
+            handle.setOnLongClickListener(touched -> {
+                if (!startDrag(views, lastRawY)) return false;
+                touched.setPressed(false);
+                touched.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                return true;
+            });
+        }
         // 把手只有触摸拖动；读屏另给「上移」「下移」两个操作，实体键盘在把手上按 Alt+↑ / Alt+↓（见 onKey），三条路径同一个落点。
         handle.setOnKeyListener((focused, keyCode, event) -> onKey(views, keyCode, event));
         if (!locked && ReorderPolicy.canMove(index, -1, items.size()))
@@ -172,7 +212,9 @@ final class ReorderList<T> {
             Row views = rowViews.get(index);
             int position = dragged == null ? index : ReorderPolicy.dragSlot(index, dragFrom, dragTo);
             views.renumber().accept(position);
-            ViewCompat.setStateDescription(views.handle(), ReorderPolicy.positionDescription(position));
+            if (views.handle() != null)
+                ViewCompat.setStateDescription(views.handle(), ReorderPolicy.positionDescription(position));
+            else ViewCompat.setStateDescription(views.dragSurface(), ReorderPolicy.positionDescription(position));
         }
     }
 
@@ -189,12 +231,15 @@ final class ReorderList<T> {
     private boolean moveBy(Row views, int delta) {
         int from = rowViews.indexOf(views);
         if (locked || dragged != null || from < 0 || !ReorderPolicy.canMove(from, delta, items.size())) return false;
-        boolean focused = views.handle().isFocused();
+        View surface = views.handle() != null ? views.handle() : views.dragSurface();
+        boolean focused = surface.isFocused();
         items = ReorderPolicy.moved(items, from, from + delta);
         render();
-        View handle = rowViews.get(from + delta).handle();
+        Row landed = rowViews.get(from + delta);
+        View handle = landed.handle() != null ? landed.handle() : landed.dragSurface();
         if (focused) handle.requestFocus();
         handle.post(() -> handle.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+        if (onOrderChanged != null) onOrderChanged.accept(from, from + delta);
         return true;
     }
 
@@ -225,6 +270,8 @@ final class ReorderList<T> {
         int from = rowViews.indexOf(views);
         if (from < 0) return false;
         centers = new float[rowViews.size()];
+        tops = new float[rowViews.size()];
+        heights = new float[rowViews.size()];
         for (int index = 0; index < rowViews.size(); index++) {
             LinearLayout row = rowViews.get(index).row();
             // 上一次松手的落位动画可能还没走完，先归位，各行都从布局位置起算。
@@ -232,6 +279,8 @@ final class ReorderList<T> {
             row.setTranslationY(0);
             row.setTranslationZ(0);
             centers[index] = row.getTop() + row.getHeight() / 2f;
+            tops[index] = row.getTop();
+            heights[index] = row.getHeight();
         }
         dragged = views;
         dragFrom = from;
@@ -286,8 +335,8 @@ final class ReorderList<T> {
         int to = dragTo;
         rows.removeCallbacks(autoScroll);
         rows.requestDisallowInterceptTouchEvent(false);
-        float height = views.row().getHeight();
-        float remaining = views.row().getTranslationY() - (to - from) * height;
+        float remaining = views.row().getTranslationY()
+            - (ReorderPolicy.slotTop(tops, heights, from, to) - tops[from]);
         float lift = views.row().getTranslationZ();
         dragged = null;
         items = ReorderPolicy.moved(items, from, to);
@@ -303,6 +352,7 @@ final class ReorderList<T> {
         landed.animate().translationY(0).translationZ(0).setDuration(ANIMATION_MILLIS)
             .setInterpolator(new DecelerateInterpolator())
             .withEndAction(() -> ViewPolicy.setBackground(landed, resting)).start();
+        if (onOrderChanged != null && from != to) onOrderChanged.accept(from, to);
     }
 
     /** 手指在滚动区上下边缘带里时，下一帧滚一步并重新跟手；滚到尽头、被拖行到了列表首尾或离开边缘带就停。 */
