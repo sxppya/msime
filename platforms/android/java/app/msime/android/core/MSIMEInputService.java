@@ -6853,13 +6853,13 @@ public final class MSIMEInputService extends InputMethodService {
                 || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
         boolean composing = returnKeyConfirms();
         String title = ReturnKeyAction.title(action, disabled);
-        // 长按「确认」能上屏译文时角上标「译」（#6792），没有实体键盘的人也看得到 Ctrl+Enter 的那条路。
+        // 长按「确认」能上屏译文（#6792），键面不带角标，只在无障碍描述里说明。
         boolean translationHold = composing && returnHoldCommitsTranslation();
         boolean newlineHold = returnHoldInsertsNewline();
         if (enterButton != null) {
             // The shared design turns 换行 into an accent-filled 确认 while a composition is open,
             // because that is what the key does then: it commits the reading instead of a newline.
-            // 写「确认」（日语「確定」）还是画 ↵、角标「译」「换行」由回车的键面规格定（KeyFaceSpecs.RETURN）；先设键面，画图标时节点文字是动作名（读屏、统计）。
+            // 写「确认」（日语「確定」）还是画 ↵ 由回车的键面规格定（KeyFaceSpecs.RETURN），右上角不带小字；先设键面，画图标时节点文字是动作名（读屏、统计）。
             imeKeyFaces.show(enterButton, KeyFaceSpecs.RETURN);
             if (!composing) ViewPolicy.setUiText(enterButton, title);
             String shownTitle = String.valueOf(enterButton.getText());
@@ -10355,7 +10355,7 @@ public final class MSIMEInputService extends InputMethodService {
         return true;
     }
 
-    /** 长按组字中的「确认」能不能上屏译文（{@link HardwareTranslationCommitPolicy#marksReturnKey}）：键角标「译」、读屏的长按动作都看它。 */
+    /** 长按组字中的「确认」能不能上屏译文（{@link HardwareTranslationCommitPolicy#marksReturnKey}）：读屏的长按动作看它。 */
     boolean returnHoldCommitsTranslation() {
         TranslationTarget target = translationTarget();
         return HardwareTranslationCommitPolicy.marksReturnKey(target.eligible(), target.senses().size());

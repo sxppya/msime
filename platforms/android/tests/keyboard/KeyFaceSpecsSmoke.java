@@ -75,7 +75,7 @@ public final class KeyFaceSpecsSmoke {
         check(KeyFaceSpecs.LAYER.texts(japanese, KeyFaceSlot.MAIN).contains("あいう"), "日语九键的 123 键缺「あいう」");
         // 回车：组字时的两种字、两种角标；画图标时不占文字。
         check(KeyFaceSpecs.RETURN.texts(standard, KeyFaceSlot.MAIN).equals(List.of("确认", "確定")), "回车的字应是确认、確定");
-        check(KeyFaceSpecs.RETURN.texts(standard, KeyFaceSlot.TOP_RIGHT).equals(List.of("换行", "译")), "回车的角标应是换行、译");
+        check(KeyFaceSpecs.RETURN.texts(standard, KeyFaceSlot.TOP_RIGHT).isEmpty(), "回车右上角不应有小字");
         // 底行的语言键不进 26 键的功能键组。
         check(!KeyFaceSpecs.functionTexts(standard, KeyFaceSlot.MAIN).contains("中"), "26 键的功能键组不应有中/英");
         // 画图标的状态不进内容域。

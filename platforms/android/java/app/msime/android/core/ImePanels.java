@@ -1767,12 +1767,14 @@ final class ImePanels {
     private TextView clipboardSearchBox;
     private Integer clipboardSearchCount;
     private boolean clipboardSearchCursorOn = true;
+    /** 光标每秒亮灭切换一次（亮 1 秒、灭 1 秒），真机反馈 530ms 太快。 */
+    private static final int CLIPBOARD_SEARCH_CURSOR_BLINK_MS = 1000;
     private final Runnable clipboardSearchCursorBlink = () -> {
         if (!clipboardSearchActive || clipboardSearchBox == null
                 || !clipboardSearchBox.isAttachedToWindow()) return;
         clipboardSearchCursorOn = !clipboardSearchCursorOn;
         clipboardSearchBox.setText(clipboardSearchBoxText());
-        clipboardSearchBox.postDelayed(ImePanels.this.clipboardSearchCursorBlink, 530);
+        clipboardSearchBox.postDelayed(ImePanels.this.clipboardSearchCursorBlink, CLIPBOARD_SEARCH_CURSOR_BLINK_MS);
     };
     /** 上一次过滤的快照、查询和结果：无关重画不重复全量扫描大历史。 */
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheSnapshot;
@@ -2228,7 +2230,7 @@ final class ImePanels {
                 clipboardSearchCount = count;
                 TextView searchBox = ViewPolicy.textLabel(s, clipboardSearchBoxText(), 13);
                 clipboardSearchBox = searchBox;
-                searchBox.postDelayed(clipboardSearchCursorBlink, 530);
+                searchBox.postDelayed(clipboardSearchCursorBlink, CLIPBOARD_SEARCH_CURSOR_BLINK_MS);
                 KeyboardTypographyPolicy.setKeyTextSize(searchBox, 13);
                 ViewPolicy.setMaxLinesEllipsized(searchBox, 1);
                 ViewPolicy.setCenteredVertically(searchBox);

@@ -202,36 +202,25 @@ public final class KeyFaceSpecs {
     public static final String JAPANESE_CONFIRM_FACE = "確定";
 
     /**
-     * 底行的回车（右侧大回车是同一个键）：空闲时画图标（↵，剪贴板模式另换图标，所以这里不定图标种类），组字时写「确认」（日语「確定」）；长按能上屏译文时右上角「译」，能换行时「换行」。
+     * 底行的回车（右侧大回车是同一个键）：空闲时画图标（↵，剪贴板模式另换图标，所以这里不定图标种类），组字时写「确认」（日语「確定」）。右上角不带小字（长按译文/换行只在无障碍描述里说明）。
      */
     public static final KeyFaceSpec<KeyFace> RETURN = new KeyFaceSpec<>() {
         @Override public List<KeyFace> states(KeyFaceLayout layout) {
             List<KeyFace> faces = new ArrayList<>();
-            KeyFace icon = KeyFace.icon(KeyboardIconKey.Kind.RETURN);
-            faces.add(icon);
-            faces.add(icon.withCorner(HOLD_NEWLINE));
-            for (String text : List.of(CONFIRM_FACE, JAPANESE_CONFIRM_FACE))
-                for (String corner : List.of("", HOLD_TRANSLATION, HOLD_NEWLINE)) faces.add(KeyFace.text(text).withCorner(corner));
+            faces.add(KeyFace.icon(KeyboardIconKey.Kind.RETURN));
+            for (String text : List.of(CONFIRM_FACE, JAPANESE_CONFIRM_FACE)) faces.add(KeyFace.text(text));
             return faces;
         }
 
         @Override public KeyFace state(KeyFaceLayout layout, KeyFaceLive live) {
-            KeyFace main = live.returnConfirms() ? KeyFace.text(live.japanese() ? JAPANESE_CONFIRM_FACE : CONFIRM_FACE)
+            return live.returnConfirms() ? KeyFace.text(live.japanese() ? JAPANESE_CONFIRM_FACE : CONFIRM_FACE)
                 : KeyFace.icon(KeyboardIconKey.Kind.RETURN);
-            return main.withCorner(live.returnConfirms() && live.translationHold() ? HOLD_TRANSLATION
-                : live.newlineHold() ? HOLD_NEWLINE : "");
         }
 
         @Override public KeyFace face(KeyFace state) { return state; }
 
-        @Override public boolean drawsCorner() { return true; }
-
         @Override public boolean ownsIconKind() { return false; }
     };
-
-    /** 回车右上角：长按上屏译文、长按换行。 */
-    public static final String HOLD_TRANSLATION = "译";
-    public static final String HOLD_NEWLINE = "换行";
 
     /** 键区功能键组在 {@code layout} 上能画的文字（{@code slot} 位置）：⇧、14/18 键的分词键，日语九键再加两侧列和左下角会变的文字键。⌫ 等图标不占文字；「重输」「符」「切换」这类文字固定的键放进组时自己的文字并进来（{@link KeyFaceGroup#attach}）。 */
     public static List<String> functionTexts(KeyFaceLayout layout, KeyFaceSlot slot) {

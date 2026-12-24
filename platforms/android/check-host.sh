@@ -979,6 +979,12 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || ! rg -q 'clipboardSearchCursorBlink' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'CLIPBOARD_SEARCH_CURSOR_BLINK_MS = 1000' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || rg -q 'HOLD_NEWLINE|HOLD_TRANSLATION' \
+    "$repo_root/platforms/android/java/app/msime/android/keyboard/KeyFaceSpecs.java" \
+  || ! rg -q 'params\.height = height' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImeCompositionEditor.java" \
   || ! rg -q 'overlay == clipboardSurface && imePanels\.clipboardSearchActive\(\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
   || ! rg -q 'int keyboardHeight = surfaceHeight - spacerHeight;' \

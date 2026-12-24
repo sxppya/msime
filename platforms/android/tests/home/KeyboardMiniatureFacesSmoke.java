@@ -57,14 +57,14 @@ public final class KeyboardMiniatureFacesSmoke {
         check(find(twentySix, KeyFaceRole.LETTERS, "A").face().corner().equals("！"), "A carries ！");
         check(find(twentySix, KeyFaceRole.LETTERS, "Q").fixedText()
             && find(twentySix, KeyFaceRole.LETTERS, "Q").slots().contains(KeyFaceSlot.BOTTOM), "Letters keep their hint slots");
-        // 键面会变的键按规格的空闲状态画：⇧ 是图标，回车是 ↵ 加「换行」；它们的字不并进内容域。
+        // 键面会变的键按规格的空闲状态画：⇧ 是图标，回车是 ↵ 且右上角无小字；它们的字不并进内容域。
         KeyboardMiniature.Key shift = null;
         for (KeyboardMiniature.Key key : twentySix)
             if (key.role() == KeyFaceRole.FUNCTIONS && key.face().icon() == KeyboardIconKey.Kind.SHIFT) shift = key;
         check(shift != null && !shift.fixedText(), "⇧ draws the shift icon from its spec");
         KeyboardMiniature.Key enter = find(twentySix, KeyFaceRole.RETURN, null);
-        check(enter.face().icon() == KeyboardIconKey.Kind.RETURN && enter.face().corner().equals("换行") && !enter.fixedText(),
-            "Return draws ↵ with 换行");
+        check(enter.face().icon() == KeyboardIconKey.Kind.RETURN && enter.face().corner().isEmpty() && !enter.fixedText(),
+            "Return draws ↵ with no corner label");
         KeyboardMiniature.Key delete = null;
         for (KeyboardMiniature.Key key : twentySix)
             if (key.role() == KeyFaceRole.FUNCTIONS && key.face().icon() == KeyboardIconKey.Kind.BACKSPACE) delete = key;

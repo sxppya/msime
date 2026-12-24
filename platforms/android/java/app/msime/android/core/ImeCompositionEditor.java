@@ -43,14 +43,20 @@ final class ImeCompositionEditor {
         ViewPolicy.hide(container);
     }
 
-    /** 将覆盖层对齐到候选区顶部，避免显示或隐藏它时改变输入法窗口高度。 */
+    /**
+     * 将覆盖层对齐到候选区并与候选区同高：编辑框整段盖住候选栏/工具栏，不露图标；
+     * 候选区高度变化（读音行、释义行）时跟着变，底边始终与候选区底边齐平，不跳动。
+     * 覆盖层不参与候选区测量，显示或隐藏它不改变输入法窗口高度。
+     */
     void alignTopTo(View region) {
         if (container == null || region == null
                 || !(container.getLayoutParams() instanceof FrameLayout.LayoutParams params)) return;
         View parent = (View) region.getParent();
         int top = (parent == null ? 0 : parent.getTop()) + region.getTop();
-        if (params.topMargin == top) return;
+        int height = region.getHeight();
+        if (params.topMargin == top && (height <= 0 || params.height == height)) return;
         params.topMargin = top;
+        if (height > 0) params.height = height;
         container.post(() -> container.setLayoutParams(params));
     }
 
