@@ -236,9 +236,6 @@ final class RandomDigitsDeviceChecks {
         t.shellDiscard("am start -W -f 0x10008000 -n app.msime.android/app.msime.android.home.HomeActivity --es msime_open_page TOOLBAR_EDITOR");
         Predicate<AccessibilityNodeInfo> toggle = node -> "android.widget.Switch".contentEquals(node.getClassName())
             && node.isCheckable() && containsLabel(node, "随机数字");
-        // 覆盖安装后会先显示一次临时说明；只确认这张已知提示，不绕过其他弹窗。
-        AccessibilityNodeInfo ready = t.await(t.key("编辑工具栏").or(t.key("临时说明（首次运行）")));
-        if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) t.tap(t.key("知道了"));
         t.await(t.key("编辑工具栏"));
         t.stage = "工具栏设置滚动到随机数字";
         AccessibilityNodeInfo node = t.awaitAny(toggle);

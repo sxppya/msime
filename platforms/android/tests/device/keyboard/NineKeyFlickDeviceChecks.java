@@ -266,9 +266,6 @@ final class NineKeyFlickDeviceChecks {
         t.getTargetContext().startActivity(new Intent().setClassName("app.msime.android", "app.msime.android.home.HomeActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("msime_open_page", "KEYBOARD_OPTIONS").putExtra("msime_page_args", args));
-        AccessibilityNodeInfo ready = t.await(node -> DeviceSmoke.equalsText("临时说明（首次运行）", node.getText())
-            || DeviceSmoke.equalsText(title, node.getText()));
-        if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) t.tap(t.key("知道了"));
         t.await(t.key(title));
         if (screen != null) screenshot(screen);
     }

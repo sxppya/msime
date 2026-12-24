@@ -85,8 +85,7 @@ final class ShuangpinCustomDeviceChecks {
                 "app.msime.android.home.HomeActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 .putExtra("msime_open_page", "SHUANGPIN_CUSTOM"));
-            AccessibilityNodeInfo ready = test.await(test.key("临时说明（首次运行）").or(test.key("双拼自定义")));
-            if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) test.tap(test.key("知道了"));
+            test.await(test.key("双拼自定义"));
             test.tap(test.key("自定义").and(node -> "android.widget.RadioButton".contentEquals(node.getClassName())));
             test.tap(test.key("保存").and(AccessibilityNodeInfo::isClickable));
             long deadline = SystemClock.uptimeMillis() + 15000;

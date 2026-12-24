@@ -75,8 +75,6 @@ final class LocalVoicePauseDeviceChecks {
         activity = test.startActivitySync(new Intent().setClassName(test.getTargetContext(),
             "app.msime.android.home.HomeActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
             .putExtra("msime_open_page", "VOICE"));
-        AccessibilityNodeInfo ready = test.await(test.key("临时说明（首次运行）").or(test.key("识别语言")));
-        if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) test.tap(test.key("知道了"));
         test.await(node -> "识别语言".contentEquals(node.getText() == null ? "" : node.getText()));
         test.waitForIdleSync();
     }

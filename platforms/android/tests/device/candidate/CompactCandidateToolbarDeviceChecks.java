@@ -118,8 +118,7 @@ final class CompactCandidateToolbarDeviceChecks {
     private void settings(File local) throws Exception {
         t.stage = "compact toolbar settings";
         t.shellDiscard("am start -W -f 0x10008000 -n app.msime.android/app.msime.android.home.HomeActivity --es msime_open_page KEYBOARD_OPTIONS");
-        AccessibilityNodeInfo ready = t.await(t.key("临时说明（首次运行）").or(t.key("工具栏")));
-        if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) t.tap(t.key("知道了"));
+        t.await(t.key("工具栏"));
         t.tap(t.key("工具栏"));
         for (int percent : new int[] {50, 70, 90, 100, 150}) {
             t.tap(t.key("工具栏尺寸"));

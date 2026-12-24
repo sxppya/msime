@@ -992,6 +992,13 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
   echo "Android clipboard search must enter in-panel search directly from the panel header after forgetting the current clip, without device authentication, filtering through ClipboardSearchPolicy, never a query field in the input method or a jump to the app page; while searching, the clipboard layer must stay pinned to the top over the search spacer (alignOverlaysBelowTopRow must not push it below the top row over the letter keys) and its height cap must be based on the keyboard height without the spacer" >&2
   exit 1
 fi
+# 改版不要上游的首次运行/升级「临时说明」弹窗：HomeActivity 不得再引用 InstallNotice。
+if rg -q 'InstallNotice|临时说明（首次运行）' \
+    "$repo_root/platforms/android/java/app/msime/android/home/HomeActivity.java" \
+  || [[ -e "$repo_root/platforms/android/java/app/msime/android/home/InstallNotice.java" ]]; then
+  echo "Android fork must not show the upstream first-run install notice dialog" >&2
+  exit 1
+fi
 # 搜索框固定在剪贴板历史页顶部；结果列表滚动时不得把查询框一起卷走（#9958）。
 clipboard_search_page="$repo_root/platforms/android/java/app/msime/android/home/ClipboardSearchPage.java"
 if ! rg -q 'protected View fixedNavigation\(\)' "$clipboard_search_page" \
