@@ -9801,18 +9801,20 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /**
-     * 面板顶行的「搜索」：认证通过后就在键盘面板内搜本机历史（百度式）。列表缩到键盘上方，
+     * 面板顶行的「搜索」：直接在键盘面板内搜本机历史（百度式）。列表缩到键盘上方，
      * 打字上屏的文字进查询串实时过滤，点结果直接插入原输入框，不再跳到应用里复制回来；
      * 应用内的搜索页（#5973）保留在设置里，读同一份共享存储、同一套过滤规则。
+     *
+     * <p>不走系统认证：面板本身已经把本机历史逐条列出来，搜索只是过滤同一份可见列表，
+     * 认证不增加保护，反而在 HyperOS 上把认证桥带到黑屏/系统设置页，搜索根本进不去
+     * （2026-12-24 真机录屏）。导出和清空仍保留认证。
      *
      * <p>进入之前和「编辑」一样把系统剪贴板当前那一条记为已处理：用户可能在搜索结果里把它
      * 删掉或改掉，不记的话下次打开面板补读又把它记了回来。
      */
     void openClipboardSearch() {
-        authenticateClipboard("搜索", () -> {
-            forgetCurrentClip();
-            imePanels.enterClipboardSearch();
-        });
+        forgetCurrentClip();
+        imePanels.enterClipboardSearch();
     }
 
     /** 进入面板内搜索：组字只留在键盘上，不写进原输入框；上屏文字由各 commit 路径改道进查询串。 */
