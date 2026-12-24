@@ -976,8 +976,12 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
   || ! rg -q 'expandClipboardSearch\(\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
   || ! rg -q '输入关键字搜索本机历史' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'overlay == clipboardSurface && imePanels\.clipboardSearchActive\(\)' \
+    "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
+  || ! rg -q 'int keyboardHeight = surfaceHeight - spacerHeight;' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java"; then
-  echo "Android clipboard search must enter in-panel search directly from the panel header after forgetting the current clip, without device authentication, filtering through ClipboardSearchPolicy, never a query field in the input method or a jump to the app page" >&2
+  echo "Android clipboard search must enter in-panel search directly from the panel header after forgetting the current clip, without device authentication, filtering through ClipboardSearchPolicy, never a query field in the input method or a jump to the app page; while searching, the clipboard layer must stay pinned to the top over the search spacer (alignOverlaysBelowTopRow must not push it below the top row over the letter keys) and its height cap must be based on the keyboard height without the spacer" >&2
   exit 1
 fi
 # 搜索框固定在剪贴板历史页顶部；结果列表滚动时不得把查询框一起卷走（#9958）。

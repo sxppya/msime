@@ -12068,10 +12068,17 @@ public final class MSIMEInputService extends InputMethodService {
                 phraseScroll, emojiPanel, symbolPanel, clipboardSurface, skinScroll, schemeScroll,
                 aiPolishContainer}) {
             if (overlay == null) continue;
+            // 剪贴板搜索时剪贴板层只盖键盘列顶部的搜索占位区（ImePanels.applyClipboardSearchLayout），
+            // 顶边必须贴外框顶部；照常对齐到顶部一行底边会把整层推下去盖住字母键，只剩底行露在外面。
+            if (overlay == clipboardSurface && imePanels.clipboardSearchActive()) continue;
             if (!(overlay.getLayoutParams() instanceof FrameLayout.LayoutParams params)
                     || params.topMargin == top) continue;
             params.topMargin = top;
-            overlay.post(() -> overlay.setLayoutParams(params));
+            overlay.post(() -> {
+                // 排队期间刚进入搜索时，这次对齐同样不能把剪贴板层推下去。
+                if (overlay == clipboardSurface && imePanels.clipboardSearchActive()) params.topMargin = 0;
+                overlay.setLayoutParams(params);
+            });
         }
         // 文本编辑面板自带返回、标题（或最近复制）、撤销和重做那一行，盖住顶部一行而不是排在它下面：键区的位置和高度不变，不多占一行。
         int editTop = (parent == null ? 0 : parent.getTop()) + region.getTop();

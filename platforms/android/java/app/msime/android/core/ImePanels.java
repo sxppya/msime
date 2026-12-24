@@ -1851,6 +1851,8 @@ final class ImePanels {
     /**
      * 搜索时在键盘列顶部撑起一块占位区，窗口向上长高，剪贴板层只盖占位区；
      * 候选条和按键区在下面照常画、照常打字。退出时占位区收回 0，面板恢复整层。
+     * 剪贴板层的顶边由 MSIMEInputService.alignOverlaysBelowTopRow 在搜索时放行贴顶，
+     * 不再对齐到顶部一行底边，否则整层被推下去盖住字母键。
      */
     private void applyClipboardSearchLayout() {
         if (s.clipboardSearchSpacer == null || s.clipboardSurface == null) return;
@@ -1859,9 +1861,20 @@ final class ImePanels {
             height = s.pixels(clipboardSearchExpanded
                 ? CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP : CLIPBOARD_SEARCH_HEIGHT_DP);
             int surfaceHeight = s.keyboardSurface == null ? 0 : s.keyboardSurface.getHeight();
-            if (surfaceHeight > 0) {
+            // 外框高度含当前占位区，先扣掉才是键盘本身的高度；展开后再打字收回时
+            // 若按含占位区的高度封顶，封顶值会越撑越大。
+            int spacerHeight = s.clipboardSearchSpacer.getLayoutParams() == null
+                ? 0 : Math.max(0, s.clipboardSearchSpacer.getLayoutParams().height);
+            int keyboardHeight = surfaceHeight - spacerHeight;
+            if (keyboardHeight > 0) {
                 height = Math.min(height, clipboardSearchExpanded
-                    ? surfaceHeight : surfaceHeight * 3 / 5);
+                    ? keyboardHeight : keyboardHeight * 3 / 5);
+                // 窗口向上长高不能把键盘挤出屏幕：占位区最多占屏幕扣掉键盘和
+                // 上方留给应用的一截（横屏尤其），至少留出搜索框加一行提示。
+                int screenHeight = s.pixels(
+                    s.getResources().getConfiguration().screenHeightDp);
+                int room = screenHeight - keyboardHeight - s.pixels(48);
+                height = Math.min(height, Math.max(s.pixels(64), room));
             }
         }
         s.clipboardSearchSpacer.setLayoutParams(LayoutPolicy.matchWidthHeightPx(height));
