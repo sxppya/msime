@@ -74,7 +74,7 @@ public final class BaiduLayoutSmoke {
                 KeyboardActionRow.DesignSlot.SPACE, KeyboardActionRow.DesignSlot.PERIOD,
                 KeyboardActionRow.DesignSlot.RETURN)),
             "百度底行 123|中英|符|空格|句号|回车，实际 " + slots);
-        // 百度比例：空格缩到 2.625 份、回车加宽到 2.5 份；表情键样式保留 😀 与逗号，比例相同。
+        // 百度比例：空格缩到 2.625 份、回车加宽到 2.5 份；旧表情键样式映射为符号键加逗号，比例相同。
         for (TouchKeyStyle.Row style : new TouchKeyStyle.Row[] {
                 TouchKeyStyle.Row.STANDARD, TouchKeyStyle.Row.EMOJI}) {
             List<KeyboardActionRow.DesignEntry> row = KeyboardActionRow.designEntries(
@@ -85,6 +85,8 @@ public final class BaiduLayoutSmoke {
                 .findFirst().orElseThrow().weight();
             check(space == 2.625f && ret == 2.5f,
                 style + " 空格 2.625、回车 2.5，实际 " + space + "/" + ret);
+            check(row.stream().noneMatch(e -> e.slot() == KeyboardActionRow.DesignSlot.EMOJI),
+                style + " 26 键底行不出现表情键");
         }
 
         check(NineKeySidebarPolicy.DEFAULT_DIGIT_SYMBOLS.subList(0, 4)

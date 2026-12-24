@@ -426,6 +426,10 @@ public final class MSIMEInputService extends InputMethodService {
     final ImeEditorDelete editorDelete = new ImeEditorDelete(this);
     private JSONObject localModes = new JSONObject();
     Button moreButton;
+    /** 品牌键当前画的自定义图标对应的文件身份（ToolbarBrandIconStore.stamp），-1 表示还没读过。 */
+    private long toolbarBrandIconStamp = -1L;
+    private long toolbarBrandIconCheckedAt;
+    private KeyboardBrandButton toolbarBrandIconButton;
     Button schemeButton;
     /** 工具栏上的「浮动键盘」按钮（本地设置 TOOLBAR_FLOATING，默认不显示）。 */
     Button floatingShortcutButton;
@@ -2444,6 +2448,8 @@ public final class MSIMEInputService extends InputMethodService {
     @Override public void onWindowShown() {
         super.onWindowShown();
         imeWindowVisible = true;
+        // 从选图桥回来时窗口重新显示，立即换上新图标（或恢复默认）。
+        refreshToolbarBrandIcon(true);
         announceWubiTableMissing();
         if (session != 0 && !preferencesDirectory.isEmpty())
             preferencesReloader.start(preferencesDirectory, this::reloadPreferences);
@@ -6857,9 +6863,13 @@ public final class MSIMEInputService extends InputMethodService {
             imeKeyFaces.show(enterButton, KeyFaceSpecs.RETURN);
             if (!composing) ViewPolicy.setUiText(enterButton, title);
             String shownTitle = String.valueOf(enterButton.getText());
-            enterButton.setContentDescription(translationHold
+            // 剪贴板搜索激活时回车手势不触发（回车展开结果列表），描述里也不提。
+            String gestureHint = imePanels.clipboardSearchActive() ? ""
+                : UiText.translate(this, "；上滑剪贴板，左滑常用语");
+            enterButton.setContentDescription((translationHold
                 ? shownTitle + UiText.translate(this, "；长按上屏译文")
-                : newlineHold ? shownTitle + UiText.translate(this, "；长按换行") : shownTitle);
+                : newlineHold ? shownTitle + UiText.translate(this, "；长按换行") : shownTitle)
+                + gestureHint);
             KeyboardKeyRole role = imeBottomRow.returnKeyRole();
             if (enterButton instanceof KeyboardPressButton press && press.keyboardRole() != role) {
                 press.setKeyboardRole(role);
@@ -7356,6 +7366,35 @@ public final class MSIMEInputService extends InputMethodService {
         bindAction(button, action);
         row.addView(button, LayoutPolicy.weightedWrapParams(1));
         return button;
+    }
+
+    /** 换工具栏图标：品牌键长按或功能面板「更换图标」进入。选图桥是主进程的 Activity，这里按类名启动（同剪贴板认证桥）。 */
+    void openToolbarBrandIconPicker() {
+        try {
+            Intent intent = new Intent().setClassName(getPackageName(),
+                "app.msime.android.ToolbarBrandIconActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+            startActivity(intent);
+        } catch (RuntimeException unavailable) {
+            noticeUi("无法打开图标选择");
+        }
+    }
+
+    /**
+     * 按文件身份刷新品牌键图标：选图桥在主进程写文件，键盘回到前台（onWindowShown）或下一次
+     * 渲染时发现身份变了就换上。渲染路径上最多每秒查一次文件，force 时立即查。
+     */
+    void refreshToolbarBrandIcon(boolean force) {
+        if (!(moreButton instanceof KeyboardBrandButton brand)) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!force && now - toolbarBrandIconCheckedAt < 1000L) return;
+        toolbarBrandIconCheckedAt = now;
+        long stamp = ToolbarBrandIconStore.stamp(this);
+        // 输入视图重建后是新按钮，文件没变也要给它画上。
+        if (stamp == toolbarBrandIconStamp && brand == toolbarBrandIconButton) return;
+        toolbarBrandIconStamp = stamp;
+        toolbarBrandIconButton = brand;
+        brand.setCustomIcon(stamp == 0L ? null : ToolbarBrandIconStore.load(this));
     }
 
     /** The idle top row's scheme pill (the design's 全拼). */
@@ -11699,10 +11738,13 @@ public final class MSIMEInputService extends InputMethodService {
                 toggleInputLanguage(false, false);
                 if (!dedicatedEnglish || session == 0) return;
                 temporaryEnglishShift = true;
-                // 这次 Shift 从小写开始，避免编辑器的自动大写把首次点按解释为关闭。
+                // 这次 Shift 从小写开始进大写锁定，不带编辑器的自动大写状态。
                 letterCase.reset();
             }
-            letterCase.toggle(SystemClock.uptimeMillis());
+            // 点一次 Shift 进大写锁定、再点一次取消（中文临时英文取消时 finishTemporaryEnglishShift
+            // 顺带切回中文）；只有组字中臂辅助码是一次性的，不锁定。
+            if (helpcodeCompositionEligible()) letterCase.toggleOneShot();
+            else letterCase.toggle();
             finishTemporaryEnglishShift();
             // 只换键面不重建键行（#6997）：重建后的新键在下一次布局前宽高为 0，紧跟着 Shift 按下的字母会被丢掉。
             imeLetterRows.refreshLetterCase();
@@ -11812,6 +11854,7 @@ public final class MSIMEInputService extends InputMethodService {
         layoutSettingsButton = shortcutButton(controls, "设置",
             KeyboardShortcutIconPolicy.Icon.SETTINGS, this::showLayoutSettings);
         ViewPolicy.setUiDescription(layoutSettingsButton, "键盘设置");
+        // 品牌键短按开功能面板（面板里有「更换图标」），长按直达选图（见 installShortcutBar 之后覆盖长按）。
         moreButton = brandButton(controls, imeFunctionPanel::toggleFunctionPanel);
         ViewPolicy.setUiDescription(moreButton, "更多");
         // 收起键：面板开着时先回到键盘（描述随之变为「返回键盘」），没有面板时收起整个键盘。
@@ -11826,6 +11869,14 @@ public final class MSIMEInputService extends InputMethodService {
             });
         ViewPolicy.setUiDescription(dismissButton, "收起键盘");
         imeToolbar.installShortcutBar(dismissButton);
+        // installShortcutBar 给工具栏按钮统一绑了长按开工具栏编辑；品牌键的长按改成换图标，
+        // 编辑工具栏仍可长按其他工具按钮或从功能面板进入。
+        moreButton.setOnLongClickListener(view -> {
+            imeKeyFeedback.playFeedback(view);
+            openToolbarBrandIconPicker();
+            return true;
+        });
+        refreshToolbarBrandIcon(true);
         // The rows are built after the controls exist: the case and delete keys are laid into the
         // last of them, and they are the same long-lived instances the rest of the host talks to.
         imeLetterRows.rebuildKeyRows();

@@ -3,7 +3,7 @@ package app.msime.android;
 import java.util.Map;
 
 /**
- * 百度输入法 26 键 Z–M 的下滑快捷：键下方小字标注，下滑松手执行。
+ * 百度输入法 26 键 Z–M 的下滑快捷：字母正下方居中的小字标注，下滑松手执行。
  * 全选/剪切/复制/粘贴走编辑器上下文菜单动作，段首/段尾移光标到段落（行）首尾，
  * 窗格打开键盘窗口调整（百度「窗格」是键盘窗口菜单，水杉对应键盘调整遮罩）。
  */
@@ -25,7 +25,7 @@ public final class BaiduSwipeShortcuts {
         return ACTIONS.get(TextPolicy.lowercase(letter));
     }
 
-    /** 键下方小字与滑动气泡的标注；没有下滑快捷时返回空串。 */
+    /** 字母正下方小字与滑动气泡的标注；没有下滑快捷时返回空串。 */
     public static String label(String letter) {
         Action action = action(letter);
         return action == null ? "" : LABELS.get(action);

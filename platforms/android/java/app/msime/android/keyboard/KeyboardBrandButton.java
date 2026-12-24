@@ -2,9 +2,11 @@ package app.msime.android;
 
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 
 /**
@@ -26,7 +28,11 @@ public final class KeyboardBrandButton extends KeyboardPressButton {
     private final Paint markFill = KeyboardBrandMark.newFillPaint();
     private final Paint markStroke = KeyboardBrandMark.newStrokePaint();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF bounds = new RectF();
+    private final Path clip = new Path();
+    /** 用户选的自定义图标（正方形，见 ToolbarBrandIconStore）；为 null 时画默认水杉标志。 */
+    private Bitmap customIcon;
     private boolean designed;
     private boolean panelOpen;
     private int panelOpenFill = Color.TRANSPARENT;
@@ -64,6 +70,27 @@ public final class KeyboardBrandButton extends KeyboardPressButton {
 
     public boolean isPanelOpen() { return panelOpen; }
 
+    /** 换上自定义图标，传 null 恢复默认标志。图片按标志位大小画，圆角与默认标志外框一致。 */
+    public void setCustomIcon(Bitmap icon) {
+        if (customIcon == icon) return;
+        customIcon = icon;
+        invalidate();
+    }
+
+    public boolean hasCustomIcon() { return customIcon != null; }
+
+    /** 自定义图标画进标志位：居中正方形、圆角裁剪（半径取边长 22%，与默认标志外框相同）。 */
+    private void drawCustomIcon(Canvas canvas, float centerX, float centerY, float side, int alpha) {
+        bounds.set(centerX - side / 2f, centerY - side / 2f, centerX + side / 2f, centerY + side / 2f);
+        int saved = canvas.save();
+        clip.reset();
+        clip.addRoundRect(bounds, side * 0.22f, side * 0.22f, Path.Direction.CW);
+        canvas.clipPath(clip);
+        bitmapPaint.setAlpha(alpha);
+        canvas.drawBitmap(customIcon, null, bounds, bitmapPaint);
+        canvas.restoreToCount(saved);
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         int width = DimensionPolicy.contentWidth(this);
         int height = DimensionPolicy.contentHeight(this);
@@ -74,7 +101,8 @@ public final class KeyboardBrandButton extends KeyboardPressButton {
         int alpha = ColorPolicy.enabledAlpha(isEnabled(), 255, 96);
         if (!designed) {
             // The text remains available to accessibility and device smoke tests; the visible shortcut is the mark.
-            KeyboardBrandMark.draw(canvas, markFill, markStroke, centerX, centerY, shorter * MARK_SCALE, alpha);
+            if (customIcon != null) drawCustomIcon(canvas, centerX, centerY, shorter * MARK_SCALE, alpha);
+            else KeyboardBrandMark.draw(canvas, markFill, markStroke, centerX, centerY, shorter * MARK_SCALE, alpha);
             return;
         }
         if (panelOpen && Color.alpha(panelOpenFill) > 0) {
@@ -92,6 +120,7 @@ public final class KeyboardBrandButton extends KeyboardPressButton {
         }
         float slot = BoundsPolicy.atMost(shorter,
             DimensionPolicy.floatPixels(getContext(), SLOT_DP * sizePercent / 100f));
-        KeyboardBrandMark.draw(canvas, markFill, markStroke, centerX, centerY, slot * (MARK_DP / SLOT_DP), alpha);
+        if (customIcon != null) drawCustomIcon(canvas, centerX, centerY, slot * (MARK_DP / SLOT_DP), alpha);
+        else KeyboardBrandMark.draw(canvas, markFill, markStroke, centerX, centerY, slot * (MARK_DP / SLOT_DP), alpha);
     }
 }

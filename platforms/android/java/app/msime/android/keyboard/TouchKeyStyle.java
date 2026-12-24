@@ -67,7 +67,7 @@ public final class TouchKeyStyle {
     public static final String NUMBER_PAD_SPACE_NOTE = "九宫格数字键盘里空格的位置；右侧大回车不受影响。";
     /** 「「符」与「123」互换」开关的标题和说明，三端逐字相同（iOS `TouchKeyLayoutOffering.symbolFirstTitle`、鸿蒙 `symbolFirstTitle`）。 */
     public static final String SYMBOL_FIRST_TITLE = "26 键「符」与「123」互换";
-    public static final String SYMBOL_FIRST_NOTE = "符 排在 123 左边；长空格和表情键样式没有 符，不受影响。";
+    public static final String SYMBOL_FIRST_NOTE = "符 排在 123 左边；长空格样式没有 符，不受影响。";
 
     /** 中/英键在空格哪一边（共享偏好 `touch_language_key_side`，`right` 缺省、`left`），见 {@link KeyboardActionRow#languageBeforeSpace}。 */
     public static final String LANGUAGE_KEY_SIDE_PREFERENCE = "touch_language_key_side";
@@ -92,7 +92,7 @@ public final class TouchKeyStyle {
         COMMA_PERIOD("comma_period"),
         /** 长空格：26 键与 14/18 键。 */
         LONG_SPACE("long_space"),
-        /** 表情键：三类键面都有。 */
+        /** 表情键：14/18 键与九键画 😀；26 键的旧选择映射为符号键加逗号（设置页叫「符号键」），wire 仍是 `emoji`，旧偏好不用迁移也不会把表情键带回来。 */
         EMOJI("emoji"),
         /** 右侧大回车：只有九键外框。回车跨右列下两行，符 移到符号栏下方，九宫格下方的底行只剩 123 |（地球）| 空格 | 中/英（{@link KeyboardActionRow#tallReturnEntries}）。 */
         TALL_RETURN("tall_return");
@@ -104,7 +104,7 @@ public final class TouchKeyStyle {
         }
     }
 
-    /** 中文 26 键：标准、逗号句号在空格两侧、长空格、表情键。 */
+    /** 中文 26 键：标准、逗号句号在空格两侧、长空格、符号键（旧表情键样式的 wire）。 */
     public static final List<Row> TWENTY_SIX_KEY_ROWS = List.of(Row.STANDARD, Row.COMMA_PERIOD, Row.LONG_SPACE, Row.EMOJI);
     /** 14 键与 18 键：本来就有独立逗号句号，没有 `comma_period`。 */
     public static final List<Row> FOURTEEN_KEY_ROWS = List.of(Row.STANDARD, Row.LONG_SPACE, Row.EMOJI);

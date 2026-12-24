@@ -126,17 +126,25 @@ final class ImeBottomRow {
             ViewPolicy.setTypefaceStyle(key, android.graphics.Typeface.BOLD);
             key.setKeyboardRole(KeyboardKeyRole.RETURN);
             s.imeStyler.styleButton(key, KeyboardKeyRole.RETURN, s.skin);
-            bindReturnClipboardMode(key);
+            bindReturnGestures(key);
             s.bindReturnTranslationHold(key);
             s.enterButton = key;
         }
     }
 
-    /** 回车键长按后向上滑动切换本机/访客剪贴板；无效手势仍保持原来的确认动作。 */
-    private void bindReturnClipboardMode(KeyboardIconKey button) {
+    /**
+     * 回车键手势（判定见 {@link ReturnKeyGesturePolicy}）：上滑打开剪贴板面板，左滑打开常用语面板，
+     * 长距离上滑保留原有的本机/访客剪贴板切换；滑动中气泡显示将要打开的面板，滑回取消时画淡。
+     * 点按（换行/确认/发送等动态动作）与长按（换行/上屏译文）不变：没触发手势的按压松手仍是点按，
+     * 按满长按时限先触发长按、之后滑动不再起手势。剪贴板搜索激活时手势整体不触发，
+     * 回车保持展开结果列表的搜索键。
+     */
+    private void bindReturnGestures(KeyboardIconKey button) {
         final float[] start = new float[2];
         final boolean[] moved = new boolean[1];
         final boolean[] longClicked = new boolean[1];
+        final boolean[] gesturesEnabled = new boolean[1];
+        final ReturnKeyGesturePolicy.Gesture gesture = new ReturnKeyGesturePolicy.Gesture();
         final Runnable[] longPress = new Runnable[1];
         button.setOnTouchListener((ignored, event) -> {
             switch (event.getActionMasked()) {
@@ -145,6 +153,8 @@ final class ImeBottomRow {
                     start[1] = event.getRawY();
                     moved[0] = false;
                     longClicked[0] = false;
+                    gesturesEnabled[0] = !s.imePanels.clipboardSearchActive();
+                    gesture.start();
                     longPress[0] = () -> {
                         longPress[0] = null;
                         if (!moved[0]) {
@@ -164,35 +174,84 @@ final class ImeBottomRow {
                         if (longPress[0] != null) s.main.removeCallbacks(longPress[0]);
                         longPress[0] = null;
                     }
+                    if (gesturesEnabled[0] && !longClicked[0]
+                            && gesture.move(DimensionPolicy.fromPixels(s, dx),
+                                DimensionPolicy.fromPixels(s, dy),
+                                DimensionPolicy.fromPixels(s, button.getWidth()),
+                                DimensionPolicy.fromPixels(s, button.getHeight())))
+                        showReturnGesturePreview(button, gesture);
                     return true;
                 }
                 case MotionEvent.ACTION_UP -> {
                     if (longPress[0] != null) s.main.removeCallbacks(longPress[0]);
                     longPress[0] = null;
-                    int[] location = new int[2];
-                    if (s.keyboardRoot != null) s.keyboardRoot.getLocationOnScreen(location);
-                    float rootX = event.getRawX() - location[0];
-                    float rootY = event.getRawY() - location[1];
-                    float startRootX = start[0] - location[0];
-                    float startRootY = start[1] - location[1];
-                    boolean toggle = ClipboardModePolicy.isValidSwipe(startRootX, startRootY,
-                        rootX, rootY, button.getWidth(), button.getHeight(),
-                        s.keyboardRoot == null ? 0 : s.keyboardRoot.getHeight());
                     button.setPressed(false);
+                    s.imeLetterRows.hideSwipePreview(button);
                     if (longClicked[0]) return true;
-                    if (toggle) s.toggleClipboardMode(button);
-                    else button.performClick();
+                    ReturnKeyGesturePolicy.Action action = gesturesEnabled[0]
+                        ? gesture.action() : ReturnKeyGesturePolicy.Action.NONE;
+                    if (action == ReturnKeyGesturePolicy.Action.CLIPBOARD_MODE
+                            && !validClipboardModeSwipe(button, start, event))
+                        // 气泡按 dp 近似判定，长距离上滑松手前再按原像素规则核对；
+                        // 不成立时退回上滑打开剪贴板，不再像以前那样当成点按。
+                        action = ReturnKeyGesturePolicy.Action.CLIPBOARD;
+                    switch (action) {
+                        case CLIPBOARD -> openReturnGesturePanel(button, true);
+                        case PHRASES -> openReturnGesturePanel(button, false);
+                        case CLIPBOARD_MODE -> s.toggleClipboardMode(button);
+                        case NONE -> {
+                            if (!gesture.disarmed()) button.performClick();
+                        }
+                    }
                     return true;
                 }
                 case MotionEvent.ACTION_CANCEL -> {
                     if (longPress[0] != null) s.main.removeCallbacks(longPress[0]);
                     longPress[0] = null;
                     button.setPressed(false);
+                    s.imeLetterRows.hideSwipePreview(button);
                     return true;
                 }
                 default -> { return true; }
             }
         });
+    }
+
+    /** 长距离上滑是否仍满足原有的本机/访客切换规则（像素坐标，终点可越过键盘上沿）。 */
+    private boolean validClipboardModeSwipe(KeyboardIconKey button, float[] start, MotionEvent event) {
+        int[] location = new int[2];
+        if (s.keyboardRoot != null) s.keyboardRoot.getLocationOnScreen(location);
+        return ClipboardModePolicy.isValidSwipe(start[0] - location[0], start[1] - location[1],
+            event.getRawX() - location[0], event.getRawY() - location[1],
+            button.getWidth(), button.getHeight(),
+            s.keyboardRoot == null ? 0 : s.keyboardRoot.getHeight());
+    }
+
+    /** 回车滑动的气泡：显示将要打开的面板（或将要切换到的剪贴板模式），滑回取消时画淡。 */
+    private void showReturnGesturePreview(KeyboardIconKey button,
+            ReturnKeyGesturePolicy.Gesture gesture) {
+        String label = switch (gesture.previewAction()) {
+            case CLIPBOARD -> "剪贴板";
+            case PHRASES -> "常用语";
+            case CLIPBOARD_MODE -> s.clipboardMode == ClipboardModePolicy.Mode.VISITOR
+                ? "本机剪贴板" : "访客剪贴板";
+            case NONE -> null;
+        };
+        s.imeLetterRows.showSwipePreview(button, label, gesture.disarmed());
+    }
+
+    /**
+     * 回车上滑/左滑打开面板：与工具栏按钮同一条路——先关掉别的工具栏面板（面板互斥，
+     * 关剪贴板时一并退出搜索状态），再打开目标面板并重画。已开着的目标面板也照此重开刷新，
+     * 不做工具栏那样的再点关闭。
+     */
+    private void openReturnGesturePanel(KeyboardIconKey button, boolean clipboard) {
+        s.imeKeyFeedback.playFeedback(button);
+        s.countKey(button);
+        s.closeToolbarPanels();
+        if (clipboard) s.imePanels.showClipboardHistory();
+        else s.imePanels.showCommonPhrases();
+        s.render();
     }
 
     private <T extends Button> T forwardFace(Button original, T face, String keyId) {

@@ -86,7 +86,7 @@ public final class KeyLayoutStylesPolicySmoke {
     }
 
     private static void choices() {
-        check(labels(Kind.TWENTY_SIX).equals(List.of("标准", "逗号句号", "长空格", "表情键")), "26-key chips");
+        check(labels(Kind.TWENTY_SIX).equals(List.of("标准", "逗号句号", "长空格", "符号键")), "26-key chips");
         check(labels(Kind.FOURTEEN).equals(List.of("标准", "长空格", "表情键")), "14/18-key chips");
         check(labels(Kind.NINE).equals(List.of("标准", "底栏带标点", "表情键", "右侧大回车")), "nine-key chips");
         // 选样式写这一类自己的共享偏好，写的是 wire 值，另外两类不动。
@@ -107,14 +107,14 @@ public final class KeyLayoutStylesPolicySmoke {
 
     private static void notes() {
         check("符号键移到工具栏。".equals(KeyLayoutStylesPolicy.note(Kind.TWENTY_SIX, Row.LONG_SPACE)), "26 long space note");
-        check("长按 123 打开符号。".equals(KeyLayoutStylesPolicy.note(Kind.TWENTY_SIX, Row.EMOJI)), "26 emoji note");
+        check(KeyLayoutStylesPolicy.note(Kind.TWENTY_SIX, Row.EMOJI) == null, "26 symbol-key style has 符 on the row, no note");
         check("长按 123 打开符号。".equals(KeyLayoutStylesPolicy.note(Kind.FOURTEEN, Row.EMOJI)), "14/18 emoji note");
         check("回车竖占两行，符号键在左下角。".equals(KeyLayoutStylesPolicy.note(Kind.NINE, Row.TALL_RETURN)), "nine tall return note");
         int shown = 0;
         for (Kind kind : Kind.values()) {
             for (Row row : kind.rows) if (KeyLayoutStylesPolicy.note(kind, row) != null) shown++;
         }
-        check(shown == 4, "only those four styles show a note");
+        check(shown == 3, "only those three styles show a note");
         check(KeyLayoutStylesPolicy.note(Kind.FOURTEEN, Row.LONG_SPACE) == null, "14/18 long space keeps 符 on the keys, no note");
         check(KeyLayoutStylesPolicy.note(Kind.NINE, Row.EMOJI) == null, "nine-key emoji keeps 符 in the frame, no note");
         for (Kind kind : Kind.values())
@@ -124,7 +124,7 @@ public final class KeyLayoutStylesPolicySmoke {
     private static void highlights() {
         check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.COMMA_PERIOD).equals(Set.of("Comma", "Period")), "26 ， 。");
         check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.LONG_SPACE).equals(Set.of("Space")), "26 space");
-        check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.EMOJI).equals(Set.of("SoftEmoji")), "26 emoji");
+        check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.EMOJI).equals(Set.of("SoftSymbol", "Comma")), "26 symbol key");
         check(KeyLayoutStylesPolicy.highlights(Kind.FOURTEEN, Row.LONG_SPACE).equals(Set.of("Space")), "14/18 space");
         check(KeyLayoutStylesPolicy.highlights(Kind.FOURTEEN, Row.EMOJI).equals(Set.of("SoftEmoji")), "14/18 emoji");
         check(KeyLayoutStylesPolicy.highlights(Kind.NINE, Row.COMMA_PERIOD).equals(Set.of("Comma", "Period")), "nine ， 。");
@@ -276,7 +276,7 @@ public final class KeyLayoutStylesPolicySmoke {
 
     private static void symbolFirst() {
         check(TouchKeyStyle.SYMBOL_FIRST_PREFERENCE.equals("touch_twenty_six_symbol_first"), "the swap writes its shared preference");
-        // 打开后 26 键有 符 的样式（标准、逗号句号）把 符 排到 123 左边，份额与键盘按同一条规则排的底行相同。
+        // 打开后 26 键有 符 的样式（标准、逗号句号、符号键）把 符 排到 123 左边，份额与键盘按同一条规则排的底行相同。
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.STANDARD, false, false, true).get(3))
             .equals(List.of("符", "123", "中", "空格", "。", "↵")), "standard bottom row puts 符 before 123");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.COMMA_PERIOD, false, false, true).get(3)).subList(0, 2)
@@ -286,13 +286,16 @@ public final class KeyLayoutStylesPolicySmoke {
                 KeyboardActionRow.designEntries(KeyboardLayout.STANDARD_TOUCH_LAYOUT, false, false, false, false, style, true,
                     TouchKeyStyle.NumberPadSpace.PLATFORM_DEFAULT), "swapped 26-key bottom row " + style);
         }
-        // 长空格和表情键样式没有 符，打开与否预览一样，也不多高亮。
-        for (Row style : List.of(Row.LONG_SPACE, Row.EMOJI)) {
-            check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, style, false, false, true).get(3))
-                .equals(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, style, false, false).get(3))), style + " has no 符 to move");
-            check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, style, true).equals(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, style)),
-                style + " adds no swap highlight");
-        }
+        // 长空格样式没有 符，打开与否预览一样，也不多高亮；符号键样式有 符，打开后符排到 123 左边并多高亮 123。
+        check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.LONG_SPACE, false, false, true).get(3))
+            .equals(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.LONG_SPACE, false, false).get(3))),
+            "long space has no 符 to move");
+        check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.LONG_SPACE, true)
+            .equals(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.LONG_SPACE)), "long space adds no swap highlight");
+        check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.EMOJI, false, false, true).get(3))
+            .equals(List.of("符", "123", "中", "空格", "，", "↵")), "symbol-key style puts 符 before 123");
+        check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.EMOJI, true)
+            .equals(Set.of("SoftSymbol", "Comma", "SoftLayer")), "the swap adds 123 to the symbol-key highlights");
         check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.STANDARD, true).equals(Set.of("SoftSymbol", "SoftLayer")),
             "the swap highlights 符 and 123 on the standard row");
         check(KeyLayoutStylesPolicy.highlights(Kind.TWENTY_SIX, Row.COMMA_PERIOD, true)
@@ -331,7 +334,7 @@ public final class KeyLayoutStylesPolicySmoke {
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.LONG_SPACE, false, false, false, true).get(3))
             .equals(List.of("123", "中", "，", "空格", "↵")), "26 long space");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.EMOJI, false, false, false, true).get(3))
-            .equals(List.of("123", "中", "😀", "空格", "，", "↵")), "26 emoji");
+            .equals(List.of("123", "中", "符", "空格", "，", "↵")), "26 symbol key");
         check(faces(KeyLayoutStylesPolicy.keyboard(Kind.TWENTY_SIX, Row.STANDARD, false, false, true, true).get(3))
             .equals(List.of("符", "123", "中", "空格", "。", "↵")), "the swap and 中 on the left combine");
         check(faces(last(KeyLayoutStylesPolicy.keyboard(Kind.FOURTEEN, Row.STANDARD, false, false, false, true)))

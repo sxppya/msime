@@ -109,13 +109,13 @@ public final class KeyLayoutStylesPolicy {
         return current == KeyboardScheme.QUANPIN_EIGHTEEN_KEY;
     }
 
-    /** 胶囊上的名字；26 键与 14/18 键的逗号句号样式叫「逗号句号」，九键的叫「底栏带标点」，因为九键的标点原本在侧栏里；「右侧大回车」只有九键有。 */
+    /** 胶囊上的名字；26 键与 14/18 键的逗号句号样式叫「逗号句号」，九键的叫「底栏带标点」，因为九键的标点原本在侧栏里；26 键的旧表情键样式已映射为符号键，叫「符号键」，14/18 键和九键仍叫「表情键」；「右侧大回车」只有九键有。 */
     public static String label(Kind kind, TouchKeyStyle.Row row) {
         return switch (row) {
             case STANDARD -> "标准";
             case COMMA_PERIOD -> kind == Kind.NINE ? "底栏带标点" : "逗号句号";
             case LONG_SPACE -> "长空格";
-            case EMOJI -> "表情键";
+            case EMOJI -> kind == Kind.TWENTY_SIX ? "符号键" : "表情键";
             case TALL_RETURN -> "右侧大回车";
         };
     }
@@ -142,7 +142,7 @@ public final class KeyLayoutStylesPolicy {
     public static String note(Kind kind, TouchKeyStyle.Row row) {
         return switch (row) {
             case LONG_SPACE -> kind == Kind.TWENTY_SIX ? LONG_SPACE_NOTE : null;
-            case EMOJI -> kind == Kind.NINE ? null : EMOJI_NOTE;
+            case EMOJI -> kind == Kind.FOURTEEN ? EMOJI_NOTE : null;
             case TALL_RETURN -> kind == Kind.NINE ? TALL_RETURN_NOTE : null;
             default -> null;
         };
@@ -151,7 +151,7 @@ public final class KeyLayoutStylesPolicy {
     /**
      * 预览里用强调色描边的键：这个样式与「标准」不同的那几个，按键的 id（{@link Key#id}）给出，不比较键面文字。标准样式不高亮。
      *
-     * <p>26 键：逗号句号在空格两侧高亮 ， 。，长空格高亮空格，表情键高亮 😀。14/18 键：长空格高亮空格，表情键高亮 😀。9 键：底栏带标点高亮 ， 。，表情键高亮 😀，右侧大回车高亮回车。
+     * <p>26 键：逗号句号在空格两侧高亮 ， 。，长空格高亮空格，符号键高亮符和空格右边的逗号。14/18 键：长空格高亮空格，表情键高亮 😀。9 键：底栏带标点高亮 ， 。，表情键高亮 😀，右侧大回车高亮回车。
      */
     public static Set<String> highlights(Kind kind, TouchKeyStyle.Row row) {
         if (!kind.rows.contains(row)) return Set.of();
@@ -159,7 +159,7 @@ public final class KeyLayoutStylesPolicy {
             case STANDARD -> Set.of();
             case COMMA_PERIOD -> Set.of(COMMA, PERIOD);
             case LONG_SPACE -> Set.of(SPACE);
-            case EMOJI -> Set.of(EMOJI);
+            case EMOJI -> kind == Kind.TWENTY_SIX ? Set.of(SYMBOL, COMMA) : Set.of(EMOJI);
             case TALL_RETURN -> Set.of(RETURN);
         };
     }
@@ -174,7 +174,7 @@ public final class KeyLayoutStylesPolicy {
         return Set.copyOf(marked);
     }
 
-    /** 同上，另按「26 键「符」与「123」互换」（`touch_twenty_six_symbol_first`）：打开时 26 键所选样式的底行真有 符 可换（{@link KeyboardActionRow#symbolFirstMoves}，标准和逗号句号；长空格、表情键没有 符），在样式的高亮之外再高亮 符 和 123。 */
+    /** 同上，另按「26 键「符」与「123」互换」（`touch_twenty_six_symbol_first`）：打开时 26 键所选样式的底行真有 符 可换（{@link KeyboardActionRow#symbolFirstMoves}，标准、逗号句号和符号键；长空格没有 符），在样式的高亮之外再高亮 符 和 123。 */
     public static Set<String> highlights(Kind kind, TouchKeyStyle.Row row, boolean symbolFirst) {
         Set<String> style = highlights(kind, row);
         if (!symbolFirst || kind != Kind.TWENTY_SIX

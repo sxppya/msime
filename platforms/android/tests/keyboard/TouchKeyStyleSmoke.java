@@ -131,7 +131,8 @@ public final class TouchKeyStyleSmoke {
         expect(layout, TouchKeyStyle.Row.COMMA_PERIOD,
             entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 2.25f, PERIOD, 1f, RETURN, 2.25f));
         expect(layout, TouchKeyStyle.Row.LONG_SPACE, entries(LAYER, 1.5f, LANGUAGE, 1.125f, COMMA, 1.125f, SPACE, 3.75f, RETURN, 2.5f));
-        expect(layout, TouchKeyStyle.Row.EMOJI, entries(LAYER, 1.5f, LANGUAGE, 1.125f, EMOJI, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f));
+        // 旧表情键样式在 26 键映射为符号键：123 | 中 | 符 | 空格 | ， | 回车，份额不变，不再出现表情键。
+        expect(layout, TouchKeyStyle.Row.EMOJI, entries(LAYER, 1.5f, LANGUAGE, 1.125f, SYMBOL, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f));
         check(row(layout, false, TouchKeyStyle.Row.STANDARD).equals(KeyboardActionRow.designEntries(layout, false)),
             "the standard style is today's row");
         check(row(layout, true, TouchKeyStyle.Row.STANDARD).equals(KeyboardActionRow.designEntries(layout, true)),
@@ -144,8 +145,8 @@ public final class TouchKeyStyleSmoke {
                 .equals(entries(LAYER, 1.5f, LANGUAGE, 1f, SYMBOL, 1f, COMMA, 1f, SPACE, 2.25f, PERIOD, 1f, RETURN, 2.25f)),
             "English 26 key keeps comma-period style");
         check(KeyboardActionRow.designEntries(layout, false, false, false, true, TouchKeyStyle.Row.EMOJI)
-                .equals(entries(LAYER, 1.5f, LANGUAGE, 1.125f, EMOJI, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f)),
-            "English 26 key keeps emoji style");
+                .equals(entries(LAYER, 1.5f, LANGUAGE, 1.125f, SYMBOL, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f)),
+            "English 26 key maps the old emoji style to the symbol key too");
     }
 
     private static void fourteenKeyRows() {
@@ -509,7 +510,7 @@ public final class TouchKeyStyleSmoke {
     }
 
     /**
-     * 「26 键「符」与「123」互换」（#10056，`touch_twenty_six_symbol_first`）：26 键底行里有 符 时（标准、逗号句号在空格两侧、英文、韩文）符 挪到 123 左边，宽度跟着键走，地球键仍紧跟 123；长空格和表情键没有 符，不变；九键外框、14/18 键和手写本来不以 123 | 符 打头，不变。从互换后的 26 键借来的数字九宫格按九键次序排（符 | 返回），返回键仍在字母层 123 那一格；没有 符 的样式照旧 返回 | 符。
+     * 「26 键「符」与「123」互换」（#10056，`touch_twenty_six_symbol_first`）：26 键底行里有 符 时（标准、逗号句号在空格两侧、英文、韩文）符 挪到 123 左边，宽度跟着键走，地球键仍紧跟 123；长空格没有 符，不变；符号键样式（旧表情键）有 符，照样互换；九键外框、14/18 键和手写本来不以 123 | 符 打头，不变。从互换后的 26 键借来的数字九宫格按九键次序排（符 | 返回），返回键仍在字母层 123 那一格；没有 符 的样式照旧 返回 | 符。
      */
     private static void symbolFirst() {
         int standard = KeyboardLayout.STANDARD_TOUCH_LAYOUT;
@@ -525,9 +526,10 @@ public final class TouchKeyStyleSmoke {
             .equals(List.of(SYMBOL, LAYER, LANGUAGE, SPACE, PERIOD, RETURN)), "the English 26 key swaps too");
         check(slots(KeyboardActionRow.designEntries(KeyboardLayout.KOREAN_LAYOUT, false, false, false, false, TouchKeyStyle.Row.STANDARD, true, platform))
             .get(0) == SYMBOL, "Korean swaps too");
-        for (TouchKeyStyle.Row style : List.of(TouchKeyStyle.Row.LONG_SPACE, TouchKeyStyle.Row.EMOJI))
-            check(KeyboardActionRow.designEntries(standard, false, false, false, false, style, true, platform).equals(row(standard, false, style)),
-                style + " has no 符 and is unchanged");
+        check(KeyboardActionRow.designEntries(standard, false, false, false, false, TouchKeyStyle.Row.LONG_SPACE, true, platform)
+                .equals(row(standard, false, TouchKeyStyle.Row.LONG_SPACE)), "long_space has no 符 and is unchanged");
+        check(slots(KeyboardActionRow.designEntries(standard, false, false, false, false, TouchKeyStyle.Row.EMOJI, true, platform))
+            .equals(List.of(SYMBOL, LAYER, LANGUAGE, SPACE, COMMA, RETURN)), "the symbol-key style swaps 符 first too");
         for (TouchKeyStyle.Row style : TouchKeyStyle.TWENTY_SIX_KEY_ROWS) {
             List<KeyboardActionRow.DesignEntry> swapped = KeyboardActionRow.designEntries(standard, false, false, false, false, style, true, platform);
             check(Math.abs(total(swapped) - total(row(standard, false, style))) < 1e-5f, style + " keeps the row width");
@@ -544,7 +546,7 @@ public final class TouchKeyStyleSmoke {
         // 借来的数字九宫格：返回键留在字母层 123 那一格。
         check(!KeyboardActionRow.numberPadLayerFirst(standard, TouchKeyStyle.Row.STANDARD, true)
             && KeyboardActionRow.numberPadLayerFirst(standard, TouchKeyStyle.Row.STANDARD, false)
-            && KeyboardActionRow.numberPadLayerFirst(standard, TouchKeyStyle.Row.EMOJI, true)
+            && !KeyboardActionRow.numberPadLayerFirst(standard, TouchKeyStyle.Row.EMOJI, true)
             && KeyboardActionRow.numberPadLayerFirst(KeyboardLayout.FOURTEEN_KEY_LAYOUT, TouchKeyStyle.Row.STANDARD, true),
             "the borrowed pad follows the swapped source row");
         for (boolean globe : new boolean[] {false, true}) {
@@ -559,14 +561,14 @@ public final class TouchKeyStyleSmoke {
             check(slots(pad).equals(slots(KeyboardActionRow.numberPadEntries(KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, globe, false,
                 TouchKeyStyle.Row.STANDARD))), "the pad uses the nine-key order, globe " + globe);
         }
-        check(slots(KeyboardActionRow.numberPadEntries(standard, false, false, TouchKeyStyle.Row.EMOJI, true, platform)).get(0) == LAYER,
-            "an emoji-style source keeps 返回 first");
-        // 123 / #+= 层（英文、韩文等 26 键的数字入口，中文 26 键的 #+=）：字母层确实互换时 😀/符号 排在返回键前面，返回键在字母层 123 那一格、与 123 同宽；长空格、表情键样式和字母层没有 123 | 符 的键面不换。
+        check(slots(KeyboardActionRow.numberPadEntries(standard, false, false, TouchKeyStyle.Row.EMOJI, true, platform)).get(0) == SYMBOL,
+            "a symbol-key-style source puts 符 first on the borrowed pad too");
+        // 123 / #+= 层（英文、韩文等 26 键的数字入口，中文 26 键的 #+=）：字母层确实互换时 😀/符号 排在返回键前面，返回键在字母层 123 那一格、与 123 同宽；长空格样式和字母层没有 123 | 符 的键面不换。
         check(KeyboardActionRow.symbolFirstMoves(standard, TouchKeyStyle.Row.STANDARD)
             && KeyboardActionRow.symbolFirstMoves(standard, TouchKeyStyle.Row.COMMA_PERIOD)
             && KeyboardActionRow.symbolFirstMoves(KeyboardLayout.KOREAN_LAYOUT, TouchKeyStyle.Row.STANDARD)
             && !KeyboardActionRow.symbolFirstMoves(standard, TouchKeyStyle.Row.LONG_SPACE)
-            && !KeyboardActionRow.symbolFirstMoves(standard, TouchKeyStyle.Row.EMOJI)
+            && KeyboardActionRow.symbolFirstMoves(standard, TouchKeyStyle.Row.EMOJI)
             && !KeyboardActionRow.symbolFirstMoves(KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, TouchKeyStyle.Row.STANDARD)
             && !KeyboardActionRow.symbolFirstMoves(KeyboardLayout.STROKE_LAYOUT, TouchKeyStyle.Row.STANDARD)
             && !KeyboardActionRow.symbolFirstMoves(KeyboardLayout.FOURTEEN_KEY_LAYOUT, TouchKeyStyle.Row.STANDARD)
@@ -614,7 +616,7 @@ public final class TouchKeyStyleSmoke {
         check(TouchKeyStyle.NUMBER_PAD_SPACE_GROUP.equals("数字键盘")
             && TouchKeyStyle.NUMBER_PAD_SPACE_NOTE.equals("九宫格数字键盘里空格的位置；右侧大回车不受影响。")
             && TouchKeyStyle.SYMBOL_FIRST_TITLE.equals("26 键「符」与「123」互换")
-            && TouchKeyStyle.SYMBOL_FIRST_NOTE.equals("符 排在 123 左边；长空格和表情键样式没有 符，不受影响。"),
+            && TouchKeyStyle.SYMBOL_FIRST_NOTE.equals("符 排在 123 左边；长空格样式没有 符，不受影响。"),
             "settings texts match iOS and HarmonyOS word for word");
 
         List<KeyboardActionRow.DesignEntry> today = KeyboardActionRow.designEntries(nine, false, false, true);
@@ -687,7 +689,7 @@ public final class TouchKeyStyleSmoke {
         expectLeft(standard, false, TouchKeyStyle.Row.LONG_SPACE, false,
             entries(LAYER, 1.5f, LANGUAGE, 1.125f, COMMA, 1.125f, SPACE, 3.75f, RETURN, 2.5f));
         expectLeft(standard, false, TouchKeyStyle.Row.EMOJI, false,
-            entries(LAYER, 1.5f, LANGUAGE, 1.125f, EMOJI, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f));
+            entries(LAYER, 1.5f, LANGUAGE, 1.125f, SYMBOL, 1.125f, SPACE, 2.625f, COMMA, 1.125f, RETURN, 2.5f));
         expectLeft(standard, false, TouchKeyStyle.Row.STANDARD, true,
             entries(SYMBOL, 1.125f, LAYER, 1.5f, LANGUAGE, 1.125f, SPACE, 2.625f, PERIOD, 1.125f, RETURN, 2.5f));
         expectLeft(standard, false, TouchKeyStyle.Row.COMMA_PERIOD, true,

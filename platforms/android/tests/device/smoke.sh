@@ -473,7 +473,7 @@ check "Deferred batch composition acceptance failed" MSIME_DEVICE_SMOKE_PASSED r
 check "Number layer restart acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.NumberLayerRestartDeviceSmoke
 # 同编辑器的组字重启必须保留候选，外部清空、改写和移动不能复活旧组字。
 check "Composition restart acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.CompositionRestartDeviceSmoke
-# 中文临时大写用完或取消后返回中文，快速双击仍锁定大写。
+# 中文点一次 Shift 锁定大写（临时英文），再点一次取消并返回中文。
 check "Chinese Shift return acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ChineseShiftReturnDeviceSmoke
 # 分词操作通过真实分享接收器、共享常用语存储和系统剪贴板验收。
 check "Clipboard segment actions acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentActionsDeviceSmoke

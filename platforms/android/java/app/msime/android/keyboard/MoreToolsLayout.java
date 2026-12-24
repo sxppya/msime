@@ -91,6 +91,7 @@ public final class MoreToolsLayout {
             case "宣传" -> "吆";
             case "文本编辑" -> "⇄";
             case "世界时钟" -> "◷";
+            case "更换图标" -> "图";
             default -> "⌨";
         };
     }

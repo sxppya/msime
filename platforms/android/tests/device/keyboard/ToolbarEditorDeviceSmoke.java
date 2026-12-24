@@ -36,9 +36,10 @@ public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
         shellDiscard("am start -W -f 0x10008000 -n app.msime.android/app.msime.android.home.HomeActivity --es msime_open_page KEYBOARD_OPTIONS");
         await(node -> equalsText("英文自动大写", node.getText()));
 
-        stage = "physical brand long press";
+        // 品牌键长按已改成换图标，工具栏编辑改由其他工具按钮长按进入。
+        stage = "physical emoji long press";
         openKeyboard();
-        longPress("更多");
+        longPress("表情");
         awaitToolbarEditor();
 
         stage = "native toolbar order sheet";

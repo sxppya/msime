@@ -16,7 +16,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/** 字母键模板的取值：默认 52 dp 键上是设计字号（字母 22、角标 10、双拼提示 9 sp），随字体缩放，退让顺序先居中缩小、最后才上下分区。 */
+/** 字母键模板的取值：默认 52 dp 键上是设计字号（字母 22、26 键角标 9、14/18 键角标 10、底部提示 9 sp），随字体缩放；26 键字母只居中或缩小、绝不移位，14/18 键退让顺序先居中缩小、最后才上下分区。 */
 public final class KeyFaceTemplatesSmoke {
     private KeyFaceTemplatesSmoke() { }
 
@@ -33,14 +33,17 @@ public final class KeyFaceTemplatesSmoke {
 
     public static void main(String[] args) {
         for (KeyFaceTemplate template : List.of(KeyFaceTemplates.LETTERS, KeyFaceTemplates.GRID_LETTERS)) {
+            boolean twentySix = template == KeyFaceTemplates.LETTERS;
             KeyFaceParams design = solve(template, new KeyFaceEnvironment(1, 1), 400, 52);
             check(near(design.main().sizePx(), 22), template.name() + " 默认键高上的字母应为 22 sp：" + design.main().sizePx());
-            check(near(design.topRight().sizePx(), 10), template.name() + " 角标应为 10 sp：" + design.topRight().sizePx());
-            check(near(design.bottom().sizePx(), 9), template.name() + " 双拼提示应为 9 sp：" + design.bottom().sizePx());
-            // 角标按文字框放在原来的位置：上行线离上边 3 dp，排版宽度的右端离右边 5 dp。
-            check(near(design.topRight().insetPx(), KeyFaceTemplates.CORNER_TOP_DP)
-                && near(design.topRight().insetXPx(), KeyFaceTemplates.CORNER_RIGHT_DP),
-                template.name() + " 角标应离上边 3 dp、右边 5 dp：" + design.topRight());
+            check(design.main().shiftXPx() == 0, template.name() + " 宽键上字母应水平居中：" + design.main());
+            // 26 键角标收小贴右上（9 sp、离上边 1.5 dp、离右边 3.5 dp），字母居中也不重叠；14/18 键角标照旧 10 sp、离上边 3 dp、离右边 5 dp。
+            check(near(design.topRight().sizePx(), twentySix ? 9 : 10),
+                template.name() + " 角标字号：" + design.topRight().sizePx());
+            check(near(design.bottom().sizePx(), 9), template.name() + " 底部提示应为 9 sp：" + design.bottom().sizePx());
+            check(near(design.topRight().insetPx(), twentySix ? 1.5f : KeyFaceTemplates.CORNER_TOP_DP)
+                && near(design.topRight().insetXPx(), twentySix ? 3.5f : KeyFaceTemplates.CORNER_RIGHT_DP),
+                template.name() + " 角标位置：" + design.topRight());
             KeyFaceParams scaled = solve(template, new KeyFaceEnvironment(1, 1.15f), 400, 52);
             check(near(scaled.main().sizePx(), 22 * 1.15f), template.name() + " 应跟随字体缩放：" + scaled.main().sizePx());
             check(near(solve(template, new KeyFaceEnvironment(1, 1), 400, 400).main().sizePx(), 24),
@@ -48,11 +51,43 @@ public final class KeyFaceTemplatesSmoke {
             check(near(solve(template, new KeyFaceEnvironment(1, 1), 400, 20).main().sizePx(), 12),
                 template.name() + " 矮键不应小于 12 sp");
             check(template.anchor() == BaselineAnchor.CAP, template.name() + " 字母应按大写字母高居中");
-            check(template.strategies().equals(List.of(KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN,
-                KeyFaceTemplate.Strategy.SIDE_BY_SIDE, KeyFaceTemplate.Strategy.STACKED)), template.name() + " 退让顺序变了");
+            check(template.strategies().equals(twentySix
+                    ? List.of(KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN)
+                    : List.of(KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN,
+                        KeyFaceTemplate.Strategy.SIDE_BY_SIDE, KeyFaceTemplate.Strategy.STACKED)),
+                template.name() + " 退让顺序变了");
             check(near(template.maxShrink(), 0.15f), template.name() + " 居中缩小上限应为 15%");
         }
         check(KeyFaceTemplates.LETTERS.pairGapEm() == 0, "26 键字母不应分开画");
+        // 窄键、矮键上 26 键字母也不移位：只居中或缩小，底部小字（下滑快捷）才落在字母正下方。用接近真实的假字体（W 0.9 em、墨迹高 0.7 em）量，默认键格上右上角色标与居中字母上下隔开、照常画。
+        KeyFaceMeasurer realistic = new KeyFaceMeasurer() {
+            @Override public float advance(KeyFaceSlot slot, String text, float sizePx) {
+                float width = 0;
+                for (char c : text.toCharArray()) width += (c == 'W' || c == 'M' ? 0.9f : 0.6f) * sizePx;
+                return slot == KeyFaceSlot.MAIN ? width : width * 0.8f;
+            }
+            @Override public Ink ink(KeyFaceSlot slot, String text, float sizePx) {
+                float below = text.contains("Q") ? 0.2f * sizePx : 0;
+                return new Ink(0.05f * sizePx, -0.7f * sizePx, advance(slot, text, sizePx) - 0.05f * sizePx, below);
+            }
+            @Override public float ascent(KeyFaceSlot slot, float sizePx) { return -0.9f * sizePx; }
+        };
+        Map<KeyFaceSlot, List<String>> letterTexts = new EnumMap<>(KeyFaceSlot.class);
+        letterTexts.put(KeyFaceSlot.MAIN, List.of("A", "Q", "W", "M"));
+        letterTexts.put(KeyFaceSlot.TOP_RIGHT, List.of("1", "!", "@", "%"));
+        letterTexts.put(KeyFaceSlot.BOTTOM, List.of("全选", "粘贴"));
+        for (int[] cell : new int[][] {{36, 52}, {32, 44}, {28, 36}}) {
+            Map<KeyFaceSlot, KeyFaceSolver.Cell> cells = new EnumMap<>(KeyFaceSlot.class);
+            for (KeyFaceSlot slot : KeyFaceSlot.values()) cells.put(slot, new KeyFaceSolver.Cell(cell[0], cell[1]));
+            KeyFaceParams narrow = KeyFaceSolver.solve(KeyFaceTemplates.LETTERS,
+                new KeyFaceDomain(letterTexts).measure(realistic, 0, BaselineAnchor.CAP),
+                new KeyFaceEnvironment(1, 1), cells);
+            check(narrow.main().shiftXPx() == 0 && narrow.main().boxTopPx() == 0,
+                "26 键字母在 " + cell[0] + "x" + cell[1] + " 上应水平居中、不上下分区：" + narrow);
+            if (cell[0] == 36)
+                check(narrow.topRight() != null && narrow.bottom() != null,
+                    "默认键格上右上角标和底部小字都应照常画：" + narrow);
+        }
         check(KeyFaceTemplates.GRID_LETTERS.pairGapEm() == FourteenKeyLayout.TWO_LETTER_SPACING_EM,
             "14/18 键双字母的间距应与键面字距相同");
 
@@ -82,7 +117,10 @@ public final class KeyFaceTemplatesSmoke {
         check(near(digits.main().sizePx(), 22) && digits.topRight() == null && near(digits.bottom().sizePx(), 9),
             "九键数字应为 22 sp、没有右上角、底部提示 9 sp：" + digits);
         check(near(KeyFaceTemplates.LETTERS.slot(KeyFaceSlot.TOP_RIGHT).insetEm(),
-            KeyFaceTemplates.NINE_LETTERS.slot(KeyFaceSlot.TOP_RIGHT).insetEm()), "九键数字与字母键角标离上边一样远");
+            1.5f / 9f)
+            && near(KeyFaceTemplates.NINE_LETTERS.slot(KeyFaceSlot.TOP_RIGHT).insetEm(),
+            KeyFaceTemplates.CORNER_TOP_DP / KeyFaceTemplates.CORNER_SP),
+            "26 键角标离上边 1.5 dp、九键数字离上边 3 dp");
         // 数字行：默认键高上 20 sp，没有提示，按大写字母高居中。
         KeyFaceParams numbers = solve(KeyFaceTemplates.NUMBER_ROW, new KeyFaceEnvironment(1, 1), 400, 52);
         check(near(numbers.main().sizePx(), 20) && numbers.topRight() == null && numbers.bottom() == null,

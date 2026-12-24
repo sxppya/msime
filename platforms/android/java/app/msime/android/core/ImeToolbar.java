@@ -708,6 +708,8 @@ final class ImeToolbar {
                 pinnedItem == ToolbarOrderPolicy.Item.DISMISS ? foregroundColor : activeIconColor);
         }
         if (s.moreButton instanceof KeyboardBrandButton brand) {
+            // 自定义图标可能刚在选图桥里换好，按文件身份刷新（内部限频）。
+            s.refreshToolbarBrandIcon(false);
             // 品牌键按工具栏设计稿画：固定配色的标志，不垫圆盘；面板底随皮肤更新。
             brand.useToolbarDesign();
             brand.setPanelOpen(s.anyToolbarPanelOpen(), activeBackgroundColor);

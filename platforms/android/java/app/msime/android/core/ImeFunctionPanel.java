@@ -154,6 +154,11 @@ final class ImeFunctionPanel {
                 FunctionPanelView.State.NONE, ready);
             case TRANSLATION -> add(entries, states, enabled,
                 glyph(item, "译", s.imeTranslationEntry::open), FunctionPanelView.State.NONE, true);
+            case BRAND_ICON -> add(entries, states, enabled,
+                glyph(item, "图", () -> {
+                    s.closeMoreTools();
+                    s.openToolbarBrandIconPicker();
+                }), FunctionPanelView.State.NONE, true);
             case DICTIONARY -> add(entries, states, enabled,
                 icon(item, KeyboardIconPaths.Icon.LEXICON, () -> host("LEXICON"), null),
                 FunctionPanelView.State.NONE, true);

@@ -9,7 +9,7 @@ public final class KeyboardActionRowSmoke {
     /**
      * 手写底行：书写区铺满整行，原来它右侧的「重写」和 ⌫ 排在中/英与回车之间，空格让到 2.4、回车让到 1.6；没有 符。原来左侧的 ？ ！ 由逗号、句号长按输入。iOS 与 HarmonyOS 的手写底行相同（scripts/test-mobile-handwriting-pad-parity.py）。
      */
-    /** 26 键一族逗号的句号角标只在这一行没有句号键时画：标准底行空格左边已有句号键，「逗号句号」的逗号长按是菜单，都不画；长空格和表情键样式里逗号是输入句号的唯一入口，照旧画。其他键面没有这个角标。 */
+    /** 26 键一族逗号的句号角标只在这一行没有句号键时画：标准底行空格左边已有句号键，「逗号句号」的逗号长按是菜单，都不画；长空格和符号键样式里逗号是输入句号的唯一入口，照旧画。其他键面没有这个角标。 */
     private static void commaPeriodHint() {
         for (int layout : new int[] {KeyboardLayout.STANDARD_TOUCH_LAYOUT, KeyboardLayout.KOREAN_LAYOUT}) {
             for (TouchKeyStyle.Row style : TouchKeyStyle.Row.values()) {
@@ -477,7 +477,7 @@ public final class KeyboardActionRowSmoke {
                     "百度底行：符在空格左边、句号在空格右边");
                 check(row.get(space).weight() == (globe ? 1.625f : 2.625f) && Math.abs(total(row) - KeyboardActionRow.ROW_SHARES) < 1e-6,
                     "百度比例空格 2.625 份，有地球键时 1.625 份");
-                // 整行总份额与表情键样式相同，两者空格同为 2.625 份、回车同为 2.5 份。
+                // 整行总份额与符号键样式（旧表情键）相同，两者空格同为 2.625 份、回车同为 2.5 份；符号键样式画符不画表情键。
                 List<KeyboardActionRow.DesignEntry> emoji = KeyboardActionRow.designEntries(layout, globe, false, false, false,
                     TouchKeyStyle.Row.EMOJI);
                 float total = 0, emojiTotal = 0;
@@ -497,7 +497,7 @@ public final class KeyboardActionRowSmoke {
                     };
                     check(entry.weight() == expected, "标准底行其余键的份额不变：" + entry.slot());
                 }
-                // 逗号句号样式仍是逗号在左、句号在右；长空格和表情键样式没有句号键。
+                // 逗号句号样式仍是逗号在左、句号在右；长空格和符号键样式没有句号键。
                 check(KeyboardActionRow.designEntries(layout, globe, false, false, false, TouchKeyStyle.Row.COMMA_PERIOD)
                         .stream().map(KeyboardActionRow.DesignEntry::slot).filter(slot -> slot == KeyboardActionRow.DesignSlot.COMMA
                             || slot == KeyboardActionRow.DesignSlot.SPACE || slot == KeyboardActionRow.DesignSlot.PERIOD).toList()
@@ -509,7 +509,10 @@ public final class KeyboardActionRowSmoke {
                             .noneMatch(entry -> entry.slot() == KeyboardActionRow.DesignSlot.PERIOD),
                         style + " 样式不放句号键");
                 check(emoji.stream().filter(entry -> entry.slot() == KeyboardActionRow.DesignSlot.SPACE).findFirst()
-                        .orElseThrow().weight() == (globe ? 1.625f : 2.625f), "表情键样式空格同为百度比例 2.625 份，有地球键时 1.625 份");
+                        .orElseThrow().weight() == (globe ? 1.625f : 2.625f), "符号键样式空格同为百度比例 2.625 份，有地球键时 1.625 份");
+                check(emoji.stream().anyMatch(entry -> entry.slot() == KeyboardActionRow.DesignSlot.SYMBOL_PANEL)
+                        && emoji.stream().noneMatch(entry -> entry.slot() == KeyboardActionRow.DesignSlot.EMOJI),
+                    "26 键旧表情键样式映射为符号键，不再出现表情键");
             }
         }
         // 数字九宫格不因字母层多了句号而变：仍是 返回 | 符 | 0 | 中 | 回车，没有逗号句号。

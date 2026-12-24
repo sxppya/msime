@@ -79,7 +79,7 @@ public final class KeyHeatmapLayoutSmoke {
             && faces(third).equals(List.of("分词", "Z", "X", "C", "V", "B", "N", "M", "⌫")),
             "the 26-key letter rows as the user sees them");
         bottom(rows.get(3), KeyboardLayout.STANDARD_TOUCH_LAYOUT);
-        // 标准底行在空格左边画句号键：句号的次数落在这一格，不再列进「其他键」；没有句号键的表情键样式仍列在那里。
+        // 标准底行在空格左边画句号键：句号的次数落在这一格，不再列进「其他键」；没有句号键的符号键样式仍列在那里。
         check(!KeyHeatmapLayout.sharedIds(rows).contains("Period"), "only one key on the 26-key heatmap counts Period");
         check(KeyHeatmapLayout.others(Map.of("Period", 2L, "Comma", 1L), rows).equals(List.of("Comma")),
             "百度底行只有句号键，逗号列进其他键");
@@ -174,7 +174,7 @@ public final class KeyHeatmapLayoutSmoke {
         check(faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.COMMA_PERIOD, false)))
                 .equals(List.of("123", "中", "符", "，", "空格", "。", "↵"))
             && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.LONG_SPACE, false))).equals(List.of("123", "中", "，", "空格", "↵"))
-            && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.EMOJI, false))).equals(List.of("123", "中", "😀", "空格", "，", "↵")),
+            && faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.EMOJI, false))).equals(List.of("123", "中", "符", "空格", "，", "↵")),
             "26-key bottom rows as each style draws them");
         for (TouchKeyStyle.Row style : TouchKeyStyle.NINE_KEY_ROWS) {
             // 右侧大回车改的是整个外框，见 tallReturn()。
@@ -197,8 +197,9 @@ public final class KeyHeatmapLayoutSmoke {
         Map<String, Long> counts = Map.of("Digit1", 4L, "SoftEmoji", 2L);
         check(KeyHeatmapLayout.others(counts, KeyHeatmapLayout.SOFT).equals(List.of("Digit1", "SoftEmoji")),
             "without the number row and the emoji style both are listed under 其他键");
-        check(KeyHeatmapLayout.others(counts, KeyHeatmapLayout.soft(TouchKeyStyle.Row.EMOJI, true)).isEmpty(),
-            "with them both are drawn");
+        check(KeyHeatmapLayout.others(counts, KeyHeatmapLayout.soft(TouchKeyStyle.Row.EMOJI, true))
+                .equals(List.of("SoftEmoji")),
+            "the number row draws Digit1; 26 keys draw 符 instead of 😀, so SoftEmoji stays under 其他键");
         // 「中/英键放在空格左边」（#10228）：热力图底行与键盘按同一条规则重排，只换次序，记的 id 不变；字母和九宫格不动。
         check(faces(last(KeyHeatmapLayout.soft(TouchKeyStyle.Row.STANDARD, false, false, true)))
                 .equals(List.of("123", "中", "符", "空格", "。", "↵"))
@@ -353,7 +354,7 @@ public final class KeyHeatmapLayoutSmoke {
         check(bottomRow.contains("new SpaceKeyFace(s), \"Space\")") && bottomRow.contains("KeyboardIconKey.Kind.RETURN), \"Enter\")"),
             "the keyboard still records space and return under the ids the heatmap draws");
         check(bottomRow.contains("emojiButton = s.keyId(icon, \"SoftEmoji\")"),
-            "the emoji style's 😀 records SoftEmoji, the id the heatmap draws for it");
+            "the 14/18 and nine-key emoji style's 😀 records SoftEmoji, the id the heatmap draws for it");
         check(service.contains("imeKeyFaces.show(shiftButton, KeyFaceSpecs.SHIFT);")
             && letterRows.contains("String id = s.microsoftShiftActsAsFinal() ? \"Semicolon\" : separator ? \"Quote\" : \"ShiftLeft\";"),
             "Shift 在微软双拼组字时记录 Semicolon，分词时记录 Quote，其他状态记录 ShiftLeft");

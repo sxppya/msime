@@ -99,19 +99,18 @@ public final class ChineseShiftReturnDeviceSmoke extends Instrumentation {
                 }
                 committed.setLength(0);
                 modeWrites[0] = 0;
-                stage = "one-shot uppercase returns to Chinese";
+                stage = "single tap locks uppercase in temporary English";
                 shift.performClick();
-                stage = "one-shot enters temporary English";
                 check(english(type, service), "Shift enters English temporarily");
                 typeLetter.invoke(service, 'a');
-                stage = "one-shot commits uppercase exactly once";
-                check(committed.toString().equals("A"), "uppercase letter committed once");
-                stage = "one-shot restores host Chinese mode";
-                check(!english(type, service), "one-shot returns to Chinese");
-                stage = "one-shot restores native Chinese mode";
+                typeLetter.invoke(service, 'b');
+                check(committed.toString().equals("AB"), "locked letters stay uppercase");
+                check(english(type, service), "caps lock survives letters");
+                stage = "second tap cancels lock and returns to Chinese";
+                shift.performClick();
+                check(!english(type, service), "unlocking returns to Chinese");
                 check(!((JSONObject) field(type, "view").get(service)).getBoolean("dedicated_english"),
                     "native session returns to Chinese");
-                stage = "one-shot does not persist temporary mode";
                 check(modeWrites[0] == 0, "temporary shift does not persist an English mode");
                 stage = "Chinese composition resumes after uppercase";
                 typeLetter.invoke(service, 'i');
@@ -120,28 +119,21 @@ public final class ChineseShiftReturnDeviceSmoke extends Instrumentation {
                 check(!chinese.getString("editing_text").isEmpty()
                     && chinese.getJSONArray("candidates").length() > 0, "Chinese candidates resume");
                 method(type, "command", int.class).invoke(service, 3);
-                stage = "slow second tap cancels temporary uppercase";
+                stage = "slow second tap still cancels the lock";
                 shift.performClick();
                 SystemClock.sleep(400);
                 shift.performClick();
                 check(!english(type, service), "turning Shift off returns to Chinese");
-                stage = "double tap locks and unlocking returns to Chinese";
-                shift.performClick();
-                shift.performClick();
-                check(english(type, service), "double tap keeps temporary English");
-                typeLetter.invoke(service, 'b');
-                typeLetter.invoke(service, 'c');
-                check(committed.toString().equals("ABC"), "locked letters stay uppercase");
-                check(english(type, service), "caps lock survives letters");
-                shift.performClick();
-                check(!english(type, service), "unlocking returns to Chinese");
-                check(modeWrites[0] == 0, "neither lock nor unlock persists a mode");
-                stage = "explicit language selection keeps English after one letter";
+                stage = "explicit English locks and unlocks in place";
                 toggleLanguage.invoke(service);
                 shift.performClick();
+                typeLetter.invoke(service, 'c');
+                check(committed.toString().equals("ABC"), "permanent English locks uppercase");
+                check(english(type, service), "permanent English survives caps lock");
+                shift.performClick();
+                check(english(type, service), "unlocking stays in permanent English");
                 typeLetter.invoke(service, 'd');
-                check(committed.toString().equals("ABCD"), "permanent English still types uppercase");
-                check(english(type, service), "permanent English survives one-shot Shift");
+                check(committed.toString().equals("ABCd"), "unlocked letters are lowercase again");
                 check(modeWrites[0] == 1, "explicit mode change is remembered");
                 toggleLanguage.invoke(service);
                 stage = "explicit language key cancels temporary Shift";
@@ -149,13 +141,15 @@ public final class ChineseShiftReturnDeviceSmoke extends Instrumentation {
                 toggleLanguage.invoke(service);
                 check(!english(type, service), "language key returns to Chinese");
                 check(modeWrites[0] == 3, "explicit language changes retain normal persistence");
-                stage = "hardware letter consumes temporary uppercase";
+                stage = "hardware letter keeps temporary caps lock";
                 shift.performClick();
                 type.getMethod("onKeyDown", int.class, android.view.KeyEvent.class).invoke(service,
                     android.view.KeyEvent.KEYCODE_E,
                     new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_E));
-                check(committed.toString().equals("ABCDE"), "hardware uppercase committed once");
-                check(!english(type, service), "hardware letter returns to Chinese");
+                check(committed.toString().equals("ABCdE"), "hardware uppercase committed");
+                check(english(type, service), "hardware letter does not end caps lock");
+                shift.performClick();
+                check(!english(type, service), "unlocking after hardware letter returns to Chinese");
                 stage = "session stop discards temporary English";
                 shift.performClick();
                 method(type, "stop", boolean.class).invoke(service, false);

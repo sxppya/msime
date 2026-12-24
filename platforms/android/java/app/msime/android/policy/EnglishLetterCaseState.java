@@ -1,13 +1,15 @@
 package app.msime.android;
 
-/** One-shot Shift, automatic Shift and double-tap Caps Lock state without Android dependencies. */
+/**
+ * Shift 大小写状态，不依赖 Android：手动点按 Shift 一次进入大写锁定、再点一次取消；
+ * 句首自动大写仍是一次性的 {@link Mode#SHIFTED}，输入一个字母后回到小写。
+ * 中文组字中 Shift 臂辅助码也是一次性的，走 {@link #toggleOneShot}，不进入锁定。
+ */
 public final class EnglishLetterCaseState {
     public enum Mode { LOWERCASE, SHIFTED, CAPS_LOCK }
 
-    public static final long CAPS_LOCK_INTERVAL_MILLIS = 350;
     private Mode mode = Mode.LOWERCASE;
     private boolean automatic;
-    private long lastShiftTapMillis = -1;
 
     public Mode mode() { return mode; }
     public boolean usesUppercase() { return mode != Mode.LOWERCASE; }
@@ -16,30 +18,24 @@ public final class EnglishLetterCaseState {
     public void reset() {
         mode = Mode.LOWERCASE;
         automatic = false;
-        lastShiftTapMillis = -1;
     }
 
-    /** 双击只看两次手动点按的间隔，不看第一下之后是什么状态：句首自动大写时第一下关掉大写，第二下照样锁定。锁定时点一下回到小写并清掉计时，紧接着的一下不会又锁上。 */
-    public void toggle(long uptimeMillis) {
-        if (uptimeMillis < 0) throw new IllegalArgumentException("Uptime must not be negative");
+    /** 手动点一次 Shift：不在锁定时进入大写锁定（自动大写的一次性状态也升级为锁定），锁定时回到小写。 */
+    public void toggle() {
         automatic = false;
-        if (mode == Mode.CAPS_LOCK) {
-            mode = Mode.LOWERCASE;
-            lastShiftTapMillis = -1;
-            return;
-        }
-        if (lastShiftTapMillis >= 0
-                && uptimeMillis >= lastShiftTapMillis
-                && uptimeMillis - lastShiftTapMillis <= CAPS_LOCK_INTERVAL_MILLIS) {
-            mode = Mode.CAPS_LOCK;
-            lastShiftTapMillis = -1;
-            return;
-        }
-        mode = mode == Mode.LOWERCASE ? Mode.SHIFTED : Mode.LOWERCASE;
-        lastShiftTapMillis = uptimeMillis;
+        mode = mode == Mode.CAPS_LOCK ? Mode.LOWERCASE : Mode.CAPS_LOCK;
     }
 
-    /** 不清点按计时：编辑器在两次点按之间回报一次光标位置（WebView 很常见），不能让双击失效。 */
+    /**
+     * 中文组字中点 Shift 臂辅助码：只武装下一个字母，不锁定，免得后续字母一直当辅助码、
+     * 组字续不上拼音。再点一次取消武装；万一已在锁定（组字中本不该出现）也回到小写。
+     */
+    public void toggleOneShot() {
+        automatic = false;
+        mode = mode == Mode.LOWERCASE ? Mode.SHIFTED : Mode.LOWERCASE;
+    }
+
+    /** 编辑器回报光标位置时重算句首自动大写；锁定状态不受影响。 */
     public boolean applyAutomatic(boolean shouldShift) {
         if (mode == Mode.CAPS_LOCK) return false;
         Mode previous = mode;
@@ -48,14 +44,13 @@ public final class EnglishLetterCaseState {
         return previous != mode;
     }
 
-    /** 用户手动按下、还没被字母用掉的单次大写。 */
+    /** 用户手动武装、还没被字母用掉的一次性大写（辅助码）；自动大写不算。 */
     public boolean isPressedShift() { return mode == Mode.SHIFTED && !automatic; }
 
     public boolean consumeLetter() {
         if (mode != Mode.SHIFTED) return false;
         mode = Mode.LOWERCASE;
         automatic = false;
-        lastShiftTapMillis = -1;
         return true;
     }
 

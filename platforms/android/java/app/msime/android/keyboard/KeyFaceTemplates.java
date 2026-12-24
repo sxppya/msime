@@ -69,7 +69,26 @@ public final class KeyFaceTemplates {
     }
 
     /**
-     * 字母键碰上角标时：先保持居中、最多缩小 15%（大约是字体缩放封顶 1.15 倍多出来的那部分），再左移让出右上角，最后才排到角标下方。全组用同一种，按组里最窄的键定；排到角标下方会让一排字母整体下沉，所以放在最后。
+     * 26 键字母键右上角的角标：设计 9 sp（比通用角标小一号），文字框离上边 1.5 dp、离右边 3.5 dp。字母水平居中、底部小字（下滑快捷或双拼提示）也在字母正下方居中，角标保持在右上方；字号和上边距收一点，是为了在默认键高上与居中字母的墨迹上下隔开，不靠把字母挤偏或隐藏角标。14/18 键、九键、数字和符号层仍用 {@link #CORNER} 的原尺寸。
+     */
+    static final float LETTER_CORNER_SP = 9f;
+    static final float LETTER_CORNER_TOP_DP = 1.5f;
+    static final float LETTER_CORNER_RIGHT_DP = 3.5f;
+    static final KeyFaceTemplate.SlotSpec LETTER_CORNER = new KeyFaceTemplate.SlotSpec(
+        LETTER_CORNER_SP / REFERENCE_KEY_HEIGHT_DP, 7, 11,
+        LETTER_CORNER_TOP_DP / LETTER_CORNER_SP,
+        LETTER_CORNER_RIGHT_DP / LETTER_CORNER_SP, 255);
+
+    private static Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> twentySixLetterSlots() {
+        Map<KeyFaceSlot, KeyFaceTemplate.SlotSpec> slots = new EnumMap<>(KeyFaceSlot.class);
+        slots.put(KeyFaceSlot.MAIN, LETTER);
+        slots.put(KeyFaceSlot.TOP_RIGHT, LETTER_CORNER);
+        slots.put(KeyFaceSlot.BOTTOM, BOTTOM);
+        return slots;
+    }
+
+    /**
+     * 14/18 键等其余键面碰上角标时：先保持居中、最多缩小 15%（大约是字体缩放封顶 1.15 倍多出来的那部分），再左移让出右上角，最后才排到角标下方。全组用同一种，按组里最窄的键定；排到角标下方会让一排字母整体下沉，所以放在最后。
      */
     private static final List<KeyFaceTemplate.Strategy> LETTER_STRATEGIES = List.of(
         KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN,
@@ -78,9 +97,16 @@ public final class KeyFaceTemplates {
     /** 居中时主标签最多缩小多少。 */
     private static final float LETTER_MAX_SHRINK = 0.15f;
 
-    /** 26 键（和同一套字母行的其他语言）的字母键：主标签、右上角符号、底部双拼提示。 */
-    public static final KeyFaceTemplate LETTERS = new KeyFaceTemplate("letters", letterSlots(),
-        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 1, 0, BaselineAnchor.CAP, LETTER_MAX_SHRINK, LETTER_STRATEGIES);
+    /**
+     * 26 键字母键的退让：只保持居中、最多缩小 15%，绝不左右移位或上下分区——字母必须水平居中，底部小字才能落在字母正下方。角标已收小并贴右上（{@link #LETTER_CORNER}），正常键高上居中即可隔开；极矮或极窄时缩小仍隔不开才由求解器隐藏角标，字母不偏。
+     */
+    private static final List<KeyFaceTemplate.Strategy> TWENTY_SIX_LETTER_STRATEGIES = List.of(
+        KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN);
+
+    /** 26 键（和同一套字母行的其他语言）的字母键：主标签水平居中、角标在右上方、底部小字（下滑快捷或双拼提示）在字母正下方居中；与角标的间距 0.5 dp。 */
+    public static final KeyFaceTemplate LETTERS = new KeyFaceTemplate("letters", twentySixLetterSlots(),
+        KeyboardTypographyPolicy.KEY_CAP_HORIZONTAL_PADDING_DP, 0.5f, 0, BaselineAnchor.CAP, LETTER_MAX_SHRINK,
+        TWENTY_SIX_LETTER_STRATEGIES);
 
     /** 14/18 键的字母键：同字母键，两个字母的键面分开画，中间隔 0.15 个字号。 */
     public static final KeyFaceTemplate GRID_LETTERS = new KeyFaceTemplate("grid-letters", letterSlots(),

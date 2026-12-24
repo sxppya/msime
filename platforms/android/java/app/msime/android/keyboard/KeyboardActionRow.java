@@ -134,7 +134,7 @@ public final class KeyboardActionRow {
     public static final float DESIGN_PUNCTUATION_WEIGHT = 1f;
     public static final float DESIGN_RETURN_WEIGHT = 1.5f;
     /**
-     * 26 键一族（全拼／英文，含韩文键面）底行按百度比例：123 1.5、中/英 1.125、符（或表情键样式的 😀）1.125、空格占剩下的 2.625、。（或逗号）1.125、回车 2.5。空格明显窄于旧排布的 4 份，回车明显宽于旧排布的 1.5 份；有地球键时空格再让出地球键的 1 份。逗号句号样式多一个标点键，各键收回 1 份、回车 2.25，空格剩 2.25，不被挤没。长空格样式回车同样 2.5，空格剩 3.75，仍是长空格。其他键面（14/18 键、九键、数字层）不套这组比例。
+     * 26 键一族（全拼／英文，含韩文键面）底行按百度比例：123 1.5、中/英 1.125、符 1.125、空格占剩下的 2.625、。（或逗号）1.125、回车 2.5。空格明显窄于旧排布的 4 份，回车明显宽于旧排布的 1.5 份；有地球键时空格再让出地球键的 1 份。逗号句号样式多一个标点键，各键收回 1 份、回车 2.25，空格剩 2.25，不被挤没。长空格样式回车同样 2.5，空格剩 3.75，仍是长空格。其他键面（14/18 键、九键、数字层）不套这组比例。
      */
     public static final float BAIDU_LAYER_WEIGHT = 1.5f;
     public static final float BAIDU_KEY_WEIGHT = 1.125f;
@@ -174,14 +174,14 @@ public final class KeyboardActionRow {
         return baseEntries(touchLayout, globe, false, TouchKeyStyle.Row.STANDARD);
     }
 
-    /** 26 键表情样式里 😀 占 符 的位置和宽度。 */
+    /** 14/18 键与九键表情样式里 😀 的宽度，与 符 相同；26 键的旧表情样式已映射为符号键，不再画 😀。 */
     public static final float DESIGN_EMOJI_WEIGHT = DESIGN_SYMBOL_PANEL_WEIGHT;
 
     /**
      * 字母层底行按样式（{@link TouchKeyStyle.Row}）排布，每一行的总宽份额与标准底行相同，样式多出的键从空格里让出宽度：
      *
      * <ul>
-     * <li>26 键一族（{@link #usesCommaSecondaryPeriod}）：标准 123 |（地球）| 符 | 。 | 空格 | ， | 中/英 | 回车，句号的一份从空格里让出；`COMMA_PERIOD` 123 |（地球）| 符 | ， | 空格 | 。 | 中/英 | 回车；`LONG_SPACE` 123 |（地球）| ， | 长空格 | 中/英 | 回车；`EMOJI` 123 |（地球）| 😀 | 空格 | ， | 中/英 | 回车。英文模式（`english`）把键面文字换成 123 |（地球）| 符 | . | 空格 | , | 中/英 | 回车，但仍按中文方案的样式排布，样式查询由 {@link TouchKeyStyle.Styles#forLayout} 决定。</li>
+     * <li>26 键一族（{@link #usesCommaSecondaryPeriod}）：标准 123 |（地球）| 符 | 。 | 空格 | ， | 中/英 | 回车，句号的一份从空格里让出；`COMMA_PERIOD` 123 |（地球）| 符 | ， | 空格 | 。 | 中/英 | 回车；`LONG_SPACE` 123 |（地球）| ， | 长空格 | 中/英 | 回车；`EMOJI`（旧表情键样式，设置页叫「符号键」）123 |（地球）| 符 | 空格 | ， | 中/英 | 回车：表情键映射为与标准样式相同的符号键（打开符号面板），只保留空格右边的逗号，表情入口在工具栏。英文模式（`english`）把键面文字换成 123 |（地球）| 符 | . | 空格 | , | 中/英 | 回车，但仍按中文方案的样式排布，样式查询由 {@link TouchKeyStyle.Styles#forLayout} 决定。</li>
      * <li>14 键、18 键（大千注音共用这一行，但没有可选样式）：标准 123 |（地球）| ， | 空格 | 。 | 中/英 | 回车；`LONG_SPACE` 123 |（地球）| ， | 长空格 | 中/英 | 回车；`EMOJI` 123 |（地球）| 😀 | 空格 | ， | 中/英 | 回车，😀 取原逗号的宽度，逗号取原句号的宽度。</li>
      * <li>拼音九键与笔画外框：符、回车各占一个侧列，123、中/英和多出的键各占九宫格半列（{@link #DESIGN_NINE_HALF_COLUMN_WEIGHT}）。标准 符 | 123 |（地球）| 空格 | 中/英 | 回车；`COMMA_PERIOD` 符 | 123 |（地球）| ， | 空格 | 。 | 中/英 | 回车；`EMOJI` 符 | 123 |（地球）| 😀 | 空格 | 中/英 | 回车。</li>
      * </ul>
@@ -219,8 +219,9 @@ public final class KeyboardActionRow {
             return withSpaceFill(entries);
         } else if (usesCommaSecondaryPeriod(touchLayout)) {
             // 百度底行：123 |（地球）| 中/英 | 符 | 空格 | 。 | 回车，宽度按 BAIDU_* 比例（空格 2.625、回车 2.5）。
-            // 样式变体保留各自的键（长空格的逗号、逗号句号的双标点、表情键的 😀 与逗号），只统一中/英位置与这组比例，
-            // 用户选了哪种样式仍是哪种，不被标准底行覆盖。
+            // 样式变体保留各自的键（长空格的逗号、逗号句号的双标点、符号键样式的符与逗号），只统一中/英位置与这组比例，
+            // 用户选了哪种样式仍是哪种，不被标准底行覆盖。旧表情键样式（wire 仍是 emoji）在 26 键一族映射为符号键，
+            // 位置和宽度不变，旧选择不会把表情键带回来；14/18 键和九键的表情键样式不受影响。
             boolean commaPeriod = style == TouchKeyStyle.Row.COMMA_PERIOD;
             float keyWeight = commaPeriod ? DESIGN_PUNCTUATION_WEIGHT : BAIDU_KEY_WEIGHT;
             entries.add(new DesignEntry(DesignSlot.LAYER, BAIDU_LAYER_WEIGHT));
@@ -235,7 +236,7 @@ public final class KeyboardActionRow {
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
                 entries.add(new DesignEntry(DesignSlot.PERIOD, keyWeight));
             } else if (style == TouchKeyStyle.Row.EMOJI) {
-                entries.add(new DesignEntry(DesignSlot.EMOJI, BAIDU_KEY_WEIGHT));
+                entries.add(new DesignEntry(DesignSlot.SYMBOL_PANEL, BAIDU_KEY_WEIGHT));
                 entries.add(new DesignEntry(DesignSlot.SPACE, 0f));
                 entries.add(new DesignEntry(DesignSlot.COMMA, BAIDU_KEY_WEIGHT));
             } else {
@@ -312,7 +313,7 @@ public final class KeyboardActionRow {
             || touchLayout == KeyboardLayout.KOREAN_LAYOUT;
     }
 
-    /** 26 键一族逗号右上角画不画长按句号的角标：只在这一行没有独立句号键时画（长空格、表情键样式）；标准底行空格左边已有句号键，逗号也没有滑动手势，画了只会让人以为能像字母键一样滑出句号，所以不画，长按照旧输入句号。「逗号句号」样式的逗号长按是常用标点菜单，也不画。 */
+    /** 26 键一族逗号右上角画不画长按句号的角标：只在这一行没有独立句号键时画（长空格、符号键样式）；标准底行空格左边已有句号键，逗号也没有滑动手势，画了只会让人以为能像字母键一样滑出句号，所以不画，长按照旧输入句号。「逗号句号」样式的逗号长按是常用标点菜单，也不画。 */
     public static boolean commaShowsPeriodHint(int touchLayout, TouchKeyStyle.Row style) {
         if (!usesCommaSecondaryPeriod(touchLayout) || style == TouchKeyStyle.Row.COMMA_PERIOD) return false;
         for (DesignEntry entry : baseEntries(touchLayout, false, false, style))
@@ -358,7 +359,7 @@ public final class KeyboardActionRow {
      * 同上，另按两项共享偏好排：
      *
      * <ul>
-     * <li>{@code symbolFirst}（`touch_twenty_six_symbol_first`）：26 键字母层底行里有 符 时（标准、逗号句号在空格两侧和英文底行）把 符 排到 123 左边：符 | 123 |（地球）| …，与九键外框的前两键同序；长空格和表情键样式没有 符，不变。其他键面的底行本来就以 符 打头或没有 符，也不变。</li>
+     * <li>{@code symbolFirst}（`touch_twenty_six_symbol_first`）：26 键字母层底行里有 符 时（标准、逗号句号在空格两侧和英文底行）把 符 排到 123 左边：符 | 123 |（地球）| …，与九键外框的前两键同序；长空格样式没有 符，不变。其他键面的底行本来就以 符 打头或没有 符，也不变。</li>
      * <li>{@code space}（`touch_number_pad_space`）：拼音九键数字层（{@code digits}）里空格放在哪。右列（{@link TouchKeyStyle.NumberPadSpace#RIGHT_COLUMN}）时 0 接替整个空格份额，空格由右列提供；在 0 右边或左边时两键都在底行，左边那个占空格份额减去 {@link #NUMBER_PAD_SMALL_KEY_WEIGHT}，右边那个是 {@link #NUMBER_PAD_SMALL_KEY_WEIGHT}，整行总份额不变。</li>
      * </ul>
      */
@@ -449,7 +450,7 @@ public final class KeyboardActionRow {
         DesignSlot.SPACE, DesignSlot.ZERO, DesignSlot.COMMA, DesignSlot.PERIOD);
 
     /**
-     * 「中/英键放在空格左边」（`touch_language_key_side` 为 `left`）对排好的底行做的一步重排：中/英左边紧挨着的、由空格、0、逗号、句号组成的一串连续的键整串右移一格，中/英挪到这一串的最左边，所有键宽度不变。空格左边没有标点时中/英紧挨空格（表情键样式 123 | 😀 | 中 | 空格 | ， | 回车，与豆包、百度九键「系统布局」相同）；空格左边有标点时标点仍紧挨空格，中/英排在标点左边（26 键标准 123 | 符 | 中 | 。 | 空格 | ， | 回车），逗号句号样式不被拆开，中文和英文 26 键的中/英停在同一格。行里没有中/英、或它左边紧挨着的不是这四种键时原样返回。iOS `TouchBottomRowLayout.languageBeforeSpace`、鸿蒙 `TouchLayoutStylePolicy.languageBeforeSpace` 是同一条规则。
+     * 「中/英键放在空格左边」（`touch_language_key_side` 为 `left`）对排好的底行做的一步重排：中/英左边紧挨着的、由空格、0、逗号、句号组成的一串连续的键整串右移一格，中/英挪到这一串的最左边，所有键宽度不变。空格左边没有标点时中/英紧挨空格（14/18 键与九键的表情键样式 123 | 😀 | 中 | 空格 | ， | 回车，与豆包、百度九键「系统布局」相同）；空格左边有标点时标点仍紧挨空格，中/英排在标点左边（26 键标准 123 | 符 | 中 | 。 | 空格 | ， | 回车），逗号句号样式不被拆开，中文和英文 26 键的中/英停在同一格。行里没有中/英、或它左边紧挨着的不是这四种键时原样返回。iOS `TouchBottomRowLayout.languageBeforeSpace`、鸿蒙 `TouchLayoutStylePolicy.languageBeforeSpace` 是同一条规则。
      */
     public static List<DesignEntry> languageBeforeSpace(List<DesignEntry> entries) {
         int language = -1;
@@ -573,7 +574,7 @@ public final class KeyboardActionRow {
         return numberPadLayerFirst(sourceLayout, TouchKeyStyle.Row.STANDARD, false);
     }
 
-    /** 同上，按来源键面此刻的底行样式和「符」与「123」互换判断：互换后 26 键底行以 符 打头，长空格和表情键样式没有 符、仍以 123 打头。 */
+    /** 同上，按来源键面此刻的底行样式和「符」与「123」互换判断：互换后 26 键底行以 符 打头，长空格样式没有 符、仍以 123 打头。 */
     public static boolean numberPadLayerFirst(int sourceLayout, TouchKeyStyle.Row style, boolean symbolFirst) {
         // 右侧大回车没有单独的底行，按九键外框（符 打头）算。
         if (drawsTallReturn(sourceLayout, style)) return false;
@@ -582,7 +583,7 @@ public final class KeyboardActionRow {
         return !letters.isEmpty() && letters.get(0).slot() == DesignSlot.LAYER;
     }
 
-    /** 打开「符」与「123」互换时，这个键面的字母层底行是否真的换了（原来以 123 打头、换后以 符 打头）。是的话 123 / #+= 层的底行也把返回键排到第二格（{@link KeyboardLayout#numberLayer(boolean, boolean, boolean, boolean, boolean, boolean)}），返回键仍在字母层 123 那一格；长空格、表情键样式和本来就以 符 打头或没有 符 的键面不换。 */
+    /** 打开「符」与「123」互换时，这个键面的字母层底行是否真的换了（原来以 123 打头、换后以 符 打头）。是的话 123 / #+= 层的底行也把返回键排到第二格（{@link KeyboardLayout#numberLayer(boolean, boolean, boolean, boolean, boolean, boolean)}），返回键仍在字母层 123 那一格；长空格样式和本来就以 符 打头或没有 符 的键面不换。 */
     public static boolean symbolFirstMoves(int touchLayout, TouchKeyStyle.Row style) {
         return numberPadLayerFirst(touchLayout, style, false) && !numberPadLayerFirst(touchLayout, style, true);
     }
