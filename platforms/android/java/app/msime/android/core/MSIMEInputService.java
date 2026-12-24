@@ -6787,10 +6787,14 @@ public final class MSIMEInputService extends InputMethodService {
     void enter() {
         if (connection == null) return;
         if (commitFirstHandwritingCandidate()) return;
-        // 搜索且无组字时回车吞掉：不执行原输入框的编辑器动作，也不插换行。
+        // 搜索且无组字时回车当搜索键：不执行原输入框的编辑器动作，也不插换行，
+        // 只把结果列表展开到更高（百度 onPerformSearch）。
         // 有组字时下面的 command(2) 把候选确认进查询串。
         if (imePanels.clipboardSearchActive() && !hasEngineComposition()
-                && !koreanHanjaListOpen() && !zhuyinListOpen()) return;
+                && !koreanHanjaListOpen() && !zhuyinListOpen()) {
+            imePanels.expandClipboardSearch();
+            return;
+        }
         // With a Korean Hanja list open Return chooses the highlighted Hanja, as Space does: only the session knows the highlight, so it is the candidate command (msime_client.h). With no list Return writes the syllable out and then does its editor action below.
         if (koreanHanjaListOpen() && command(1)) return;
         // An open Zhuyin list is chosen from the same way.

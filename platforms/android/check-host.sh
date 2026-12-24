@@ -957,7 +957,7 @@ if ! rg -q 'forgetCurrentClip\(\);' <<< "$edit_body" \
   echo "Android clipboard edit must open the app's CLIPBOARD_EDIT page with the entry's key after forgetting the current clip, never a dialog in the input method (#5971)" >&2
   exit 1
 fi
-# 「搜索」在键盘面板内搜本机历史（百度式）：直接进入面板搜索模式（不走系统认证，面板已列出同一份历史，认证桥在 HyperOS 上会黑屏跳系统设置），打字进查询串实时过滤、点结果直接上屏，不再跳应用里的搜索页，也不在键盘里放 EditText 查询框。进入之前同样把系统剪贴板当前那一条记为已处理，用户可能在结果里删掉或改掉它。应用内搜索页保留在设置里，页面名必须和 PageId 一致，入口要在面板顶行里。
+# 「搜索」在键盘面板内搜本机历史（按百度输入法 13.3.16.2 逆向的交互：顶行变搜索框加「取消」、空关键字不列结果、打字实时过滤、结果高亮关键字、回车当搜索键展开列表、点结果直接上屏）：直接进入面板搜索模式（不走系统认证，面板已列出同一份历史，认证桥在 HyperOS 上会黑屏跳系统设置），不再跳应用里的搜索页，也不在键盘里放 EditText 查询框。进入之前同样把系统剪贴板当前那一条记为已处理，用户可能在结果里删掉或改掉它。应用内搜索页保留在设置里，页面名必须和 PageId 一致，入口要在面板顶行里。
 search_body=$(rg -A 6 'void openClipboardSearch\(' \
   "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" || true)
 if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
@@ -972,6 +972,10 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
   || ! rg -q 'clipboardAction\(header, "搜索", s::openClipboardSearch\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || ! rg -q 'ClipboardSearchPolicy\.filter\(items, clipboardSearchQuery\)' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'expandClipboardSearch\(\)' \
+    "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
+  || ! rg -q '输入关键字搜索本机历史' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java"; then
   echo "Android clipboard search must enter in-panel search directly from the panel header after forgetting the current clip, without device authentication, filtering through ClipboardSearchPolicy, never a query field in the input method or a jump to the app page" >&2
   exit 1

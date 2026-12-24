@@ -1761,12 +1761,15 @@ final class ImePanels {
      */
     private boolean clipboardSearchActive;
     private String clipboardSearchQuery = "";
+    /** 回车（搜索键）后列表区展开到更高，方便翻结果；再打字或退出搜索时收回。 */
+    private boolean clipboardSearchExpanded;
     /** 上一次过滤的快照、查询和结果：无关重画不重复全量扫描大历史。 */
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheSnapshot;
     private String clipboardSearchCacheQuery;
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheItems;
     /** 搜索时列表区（含顶行）的高度；进入时按键盘高度封顶，横屏不把按键挤没。 */
     private static final int CLIPBOARD_SEARCH_HEIGHT_DP = 208;
+    private static final int CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 360;
 
     boolean clipboardSearchActive() {
         return clipboardSearchActive;
@@ -1781,6 +1784,7 @@ final class ImePanels {
         if (!clipboardPanelOpen()) return;
         clipboardSearchActive = true;
         clipboardSearchQuery = "";
+        clipboardSearchExpanded = false;
         clipboardClearPending = false;
         clipboardMoreOpen = false;
         clipboardActionText = null;
@@ -1803,6 +1807,7 @@ final class ImePanels {
         if (!clipboardSearchActive) return;
         clipboardSearchActive = false;
         clipboardSearchQuery = "";
+        clipboardSearchExpanded = false;
         s.command(3);
         s.endClipboardSearchInput();
         applyClipboardSearchLayout();
@@ -1813,11 +1818,22 @@ final class ImePanels {
     void resetClipboardSearch() {
         clipboardSearchActive = false;
         clipboardSearchQuery = "";
+        clipboardSearchExpanded = false;
+    }
+
+    /** 回车当搜索键：不提交、不上屏，只把结果列表展开到更高（百度 onPerformSearch 的展开行为）。 */
+    void expandClipboardSearch() {
+        if (!clipboardSearchActive || clipboardSearchExpanded) return;
+        clipboardSearchExpanded = true;
+        applyClipboardSearchLayout();
+        renderClipboardHistory();
     }
 
     void appendClipboardSearchQuery(String text) {
         if (!clipboardSearchActive || text == null || text.isEmpty()) return;
         clipboardSearchQuery += text;
+        clipboardSearchExpanded = false;
+        applyClipboardSearchLayout();
         if (s.clipboardScroll != null) s.clipboardScroll.scrollTo(0, 0);
         renderClipboardHistory();
     }
@@ -1832,12 +1848,6 @@ final class ImePanels {
         renderClipboardHistory();
     }
 
-    void clearClipboardSearchQuery() {
-        if (!clipboardSearchActive || clipboardSearchQuery.isEmpty()) return;
-        clipboardSearchQuery = "";
-        renderClipboardHistory();
-    }
-
     /**
      * 搜索时在键盘列顶部撑起一块占位区，窗口向上长高，剪贴板层只盖占位区；
      * 候选条和按键区在下面照常画、照常打字。退出时占位区收回 0，面板恢复整层。
@@ -1846,9 +1856,13 @@ final class ImePanels {
         if (s.clipboardSearchSpacer == null || s.clipboardSurface == null) return;
         int height = 0;
         if (clipboardSearchActive) {
-            height = s.pixels(CLIPBOARD_SEARCH_HEIGHT_DP);
+            height = s.pixels(clipboardSearchExpanded
+                ? CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP : CLIPBOARD_SEARCH_HEIGHT_DP);
             int surfaceHeight = s.keyboardSurface == null ? 0 : s.keyboardSurface.getHeight();
-            if (surfaceHeight > 0) height = Math.min(height, surfaceHeight * 3 / 5);
+            if (surfaceHeight > 0) {
+                height = Math.min(height, clipboardSearchExpanded
+                    ? surfaceHeight : surfaceHeight * 3 / 5);
+            }
         }
         s.clipboardSearchSpacer.setLayoutParams(LayoutPolicy.matchWidthHeightPx(height));
         if (clipboardSearchActive) {
@@ -2087,7 +2101,12 @@ final class ImePanels {
         }
         // 搜索筛的是全部本机历史，不受当前分类限制；规则复用应用内搜索页的那一套。
         // 同一份快照同一个查询只扫一遍，无关重画（皮肤、撤销倒数等）直接用缓存结果。
-        if (clipboardSearchActive && items != null) {
+        if (clipboardSearchActive && items != null
+                && ClipboardSearchPolicy.query(clipboardSearchQuery).isEmpty()) {
+            // 还没输入关键字时不列结果，只留搜索框和提示（百度 afterTextChanged 清空列表的做法）；
+            // 应用内搜索页空查询显示全部，那是另一处入口的规则，不在这里改。
+            items = java.util.Collections.emptyList();
+        } else if (clipboardSearchActive && items != null) {
             if (clipboardSearchCacheSnapshot == items
                     && clipboardSearchQuery.equals(clipboardSearchCacheQuery)
                     && clipboardSearchCacheItems != null) {
@@ -2140,24 +2159,45 @@ final class ImePanels {
             Integer count = cloud
                 ? CloudClipboardPanelPolicy.cloudCount(s.cloudClipboardStatus, s.cloudClipboardItems.size())
                 : items == null ? null : items.size();
-            TextView counter = ViewPolicy.centeredText(s,
-                clipboardSearchActive
-                    ? clipboardSearchQuery.isEmpty()
-                        ? "搜索剪贴板历史"
-                        : "“" + clipboardSearchQuery + "” · " + (count == null ? 0 : count) + " 条"
-                    : CloudClipboardPanelPolicy.countLabel(s.clipboardTab, count,
+            if (clipboardSearchActive) {
+                // 百度式搜索框：顶行整段变成一个输入框，左边放大镜、占位文字或已输入的关键字
+                // 加光标，右边「取消」在下面单独加。框里只显示查询串，打字仍走键盘上屏改道。
+                boolean emptyQuery = clipboardSearchQuery.isEmpty();
+                TextView searchBox = ViewPolicy.textLabel(s, emptyQuery
+                    ? "⌕ 输入关键字搜索本机历史"
+                    : "⌕ " + clipboardSearchQuery + "▏ · " + (count == null ? 0 : count) + " 条", 13);
+                KeyboardTypographyPolicy.setKeyTextSize(searchBox, 13);
+                ViewPolicy.setMaxLinesEllipsized(searchBox, 1);
+                ViewPolicy.setCenteredVertically(searchBox);
+                LayoutPolicy.setHorizontalPaddingDp(searchBox, s, 10);
+                ViewPolicy.setTextColor(searchBox, emptyQuery
+                    ? ImeStyler.fade(s.skin.keyForeground(), .55)
+                    : Color.parseColor(s.skin.keyForeground()));
+                ViewPolicy.setBackground(searchBox, DrawablePolicy.outlined(
+                    Color.parseColor(s.skin.keyBackground()), s.pixels(16),
+                    DimensionPolicy.atLeastOnePixel(s, 1),
+                    ImeStyler.fade(s.skin.keyForeground(), .25)));
+                searchBox.setContentDescription(emptyQuery
+                    ? "搜索剪贴板历史，输入关键字实时过滤"
+                    : "正在搜索“" + clipboardSearchQuery + "”，共 " + (count == null ? 0 : count)
+                        + " 条，点记录直接插入");
+                LinearLayout.LayoutParams boxParams = LayoutPolicy.weightedMatchParentParams(1);
+                boxParams.setMarginEnd(s.pixels(6));
+                header.addView(searchBox, boxParams);
+            } else {
+                TextView counter = ViewPolicy.centeredText(s,
+                    CloudClipboardPanelPolicy.countLabel(s.clipboardTab, count,
                         s.clipboardHistory.limit()), 12);
-            KeyboardTypographyPolicy.setKeyTextSize(counter, 12);
-            ViewPolicy.setMaxLinesEllipsized(counter, 1);
-            String description = clipboardSearchActive
-                ? "正在搜索剪贴板历史，输入关键字实时过滤，点记录直接插入"
-                : CloudClipboardPanelPolicy.countDescription(s.clipboardTab, count,
+                KeyboardTypographyPolicy.setKeyTextSize(counter, 12);
+                ViewPolicy.setMaxLinesEllipsized(counter, 1);
+                String description = CloudClipboardPanelPolicy.countDescription(s.clipboardTab, count,
                     s.clipboardHistory.limit());
-            if (description.isEmpty()) ViewPolicy.hideFromAccessibility(counter);
-            else counter.setContentDescription(description);
-            // 计数只占实际文字宽度，空白留在操作键之后。
-            header.addView(counter, LayoutPolicy.wrapMatchParentParams());
-            notes.add(counter);
+                if (description.isEmpty()) ViewPolicy.hideFromAccessibility(counter);
+                else counter.setContentDescription(description);
+                // 计数只占实际文字宽度，空白留在操作键之后。
+                header.addView(counter, LayoutPolicy.wrapMatchParentParams());
+                notes.add(counter);
+            }
         }
         if (cloud) {
             Button refresh = clipboardAction(header, "刷新", this::refreshCloudClipboard);
@@ -2215,10 +2255,8 @@ final class ImePanels {
                 new java.util.ArrayList<>(clipboardSelectedTexts), this::exitClipboardSelection));
             ViewPolicy.setEnabled(remove, !clipboardSelectedTexts.isEmpty());
         } else if (clipboardSearchActive) {
+            // 搜索框右边只有「取消」退出搜索；删关键字用键盘退格，不再放「清除」。
             clipboardAction(header, "取消", () -> exitClipboardSearch(true));
-            if (!clipboardSearchQuery.isEmpty()) {
-                clipboardAction(header, "清除", this::clearClipboardSearchQuery);
-            }
         } else {
             // 顶行只留常用的搜索和多选，用得少的分类、导出、清空收进最右边的「更多」，常见宽度下一行放得下、不用横滑（#10037）。删除后的「撤销」不在顶行，浮在面板右下角（#10073，`updateClipboardUndo`）。
             if (passwordPaste) {
@@ -2316,9 +2354,10 @@ final class ImePanels {
             notes.add(clipboardNote(ClipboardHistoryLoadPolicy.status(clipboardHistoryLoading)));
         } else {
             if (items.isEmpty() && clipboardSearchActive) {
-                notes.add(clipboardNote(clipboardSearchQuery.isEmpty()
-                    ? "暂无剪贴板记录"
-                    : ClipboardSearchPolicy.emptyMessage(clipboardSearchQuery)));
+                notes.add(clipboardNote(
+                    ClipboardSearchPolicy.query(clipboardSearchQuery).isEmpty()
+                        ? "输入关键字，实时搜索本机剪贴板历史"
+                        : ClipboardSearchPolicy.emptyMessage(clipboardSearchQuery)));
             } else if (items.isEmpty()) {
                 // 无痕输入、密码框和「不记录输入内容」的输入框都读得到剪贴板，只是故意不记；
                 // 「全部」视图为空时说清是哪一个，别让用户对着一片空以为复制没生效；自定义空分类仍保留分类提示。
@@ -2952,6 +2991,22 @@ final class ImePanels {
         ViewPolicy.setMaxLinesEllipsized(card, 3);
         card.setKeyboardRole(KeyboardKeyRole.KEY);
         android.text.SpannableStringBuilder label = new android.text.SpannableStringBuilder(text);
+        if (clipboardSearchActive) {
+            // 搜索结果里把命中的关键字标出来（百度结果卡同款高亮）：不区分大小写逐处上强调色。
+            String needle = ClipboardSearchPolicy.query(clipboardSearchQuery);
+            if (!needle.isEmpty()) {
+                String haystack = text.toLowerCase(java.util.Locale.ROOT);
+                String lowered = needle.toLowerCase(java.util.Locale.ROOT);
+                int accent = Color.parseColor(s.skin.accent());
+                for (int at = haystack.indexOf(lowered); at >= 0;
+                        at = haystack.indexOf(lowered, at + lowered.length())) {
+                    label.setSpan(new android.text.style.ForegroundColorSpan(accent),
+                        at, at + lowered.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    label.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        at, at + lowered.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+        }
         if (!meta.isEmpty()) {
             label.append('\n');
             int start = label.length();
