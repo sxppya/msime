@@ -11,14 +11,16 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use unicode_segmentation::UnicodeSegmentation;
 
-/// 用户可选的本机剪贴板历史容量档位。
-pub const CLIPBOARD_HISTORY_LIMITS: [usize; 5] = [50, 100, 200, 500, 1000];
-/// 新安装或旧偏好没有容量字段时的默认值。
-pub const DEFAULT_CLIPBOARD_HISTORY_LIMIT: usize = 50;
+/// 本机剪贴板历史容量档位。旧档位保留是为了旧偏好文档和导入文件仍能通过校验；
+/// 读入偏好时一律迁移到 [`DEFAULT_CLIPBOARD_HISTORY_LIMIT`]（见 preferences 的 settle），
+/// 设置界面也只提供 999999 这一档。
+pub const CLIPBOARD_HISTORY_LIMITS: [usize; 6] = [50, 100, 200, 500, 1000, 999_999];
+/// 本机剪贴板历史上限：新安装、旧偏好迁移后和各宿主的默认值都是这一档。
+pub const DEFAULT_CLIPBOARD_HISTORY_LIMIT: usize = 999_999;
 /// 共享存储允许的绝对上限；宿主必须用偏好里的档位打开存储。
-pub const MAX_ENTRIES: usize = 1000;
-/// Keep the decoder's allocation bounded before deduplication and the visible-entry limit. The plain string arrays the Windows server writes may contain duplicates, so this is larger than `MAX_ENTRIES` while still rejecting an unbounded JSON array of tiny strings.
-const MAX_INPUT_ENTRIES: usize = MAX_ENTRIES * 100;
+pub const MAX_ENTRIES: usize = DEFAULT_CLIPBOARD_HISTORY_LIMIT;
+/// Keep the decoder's allocation bounded before deduplication and the visible-entry limit. The plain string arrays the Windows server writes may contain duplicates, so this allows a bounded number of duplicates beyond `MAX_ENTRIES` while still rejecting an unbounded JSON array of tiny strings. It no longer scales as a multiple of the entry limit: at 999999 entries a multiple would admit tens of millions of items.
+const MAX_INPUT_ENTRIES: usize = MAX_ENTRIES + 100_000;
 pub const MAX_TEXT_UTF16_UNITS: usize = 4000;
 pub const MAX_TEXT_BYTES: usize = MAX_TEXT_UTF16_UNITS * 3;
 pub const MAX_MOBILE_TEXT_CHARACTERS: usize = 10_000;
@@ -38,9 +40,12 @@ pub fn normalize_text(text: &str) -> String {
         .unwrap_or(text.len());
     text[..end].to_owned()
 }
-// JSON may escape every input byte as six ASCII bytes. Structured records add
-// a small, bounded amount of metadata around every string.
-const MAX_HISTORY_BYTES: u64 = (MAX_ENTRIES * (MAX_MOBILE_TEXT_BYTES * 6 + 128) + 2) as u64;
+// 历史文件的字节界不再按「条数上限 × 单条上限」算：999999 条乘单条 100000 字节
+// 转义后是几百 GB，那个界等于没有界。改成固定 1 GiB：典型条目远小于 1 KiB，
+// 一百万条也装得下；只有每条都接近单条上限时才会先撞到字节界（约一万条满格
+// 条目），那时读入会报错而不是继续吃内存。实际可用条数还受设备存储和整文件
+// 重写的耗时限制，见 platforms/android/README.md 的剪贴板段落。
+const MAX_HISTORY_BYTES: u64 = 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -146,15 +151,13 @@ impl ClipboardHistoryStore {
                     categories::retain_category(value, &categories);
                 }
                 sort_entries(&mut values);
-                let mut entries = Vec::new();
+                // 上限放大到 999999 后，去重不能再逐条线性查找（O(n²)），
+                // 预留也不能按上限预分配（空历史会先占几十 MB）。
+                let mut seen =
+                    std::collections::HashSet::with_capacity(values.len().min(self.limit));
+                let mut entries = Vec::with_capacity(values.len().min(self.limit));
                 for value in values {
-                    if !entries
-                        .iter()
-                        .any(|entry: &ClipboardHistoryEntry| entry.text == value.text)
-                    {
-                        if entries.is_empty() {
-                            entries.reserve_exact(self.limit);
-                        }
+                    if seen.insert(value.text.clone()) {
                         entries.push(value);
                         if entries.len() == self.limit {
                             break;
@@ -277,16 +280,18 @@ impl ClipboardHistoryStore {
         let _lock = self.lock_writer()?;
         let mut latest = Self::open_with_limit(&self.path, self.limit);
         latest.load()?;
+        // 上限放大后批量删除不能逐条线性比对（条数 × 待删数）。
+        let wanted: std::collections::HashSet<&str> = texts.iter().map(String::as_str).collect();
         let removed: Vec<_> = latest
             .entries
             .iter()
-            .filter(|entry| texts.iter().any(|text| text == &entry.text))
+            .filter(|entry| wanted.contains(entry.text.as_str()))
             .cloned()
             .collect();
         if !removed.is_empty() {
             latest
                 .entries
-                .retain(|entry| !texts.iter().any(|text| text == &entry.text));
+                .retain(|entry| !wanted.contains(entry.text.as_str()));
             self.persist(&latest.entries)?;
         }
         self.entries = latest.entries;
@@ -305,12 +310,13 @@ impl ClipboardHistoryStore {
         let mut latest = Self::open_with_limit(&self.path, self.limit);
         latest.load()?;
         let categories = latest.categories()?;
+        let mut known: std::collections::HashSet<String> = latest
+            .entries
+            .iter()
+            .map(|entry| entry.text.clone())
+            .collect();
         for entry in entries {
-            if !latest
-                .entries
-                .iter()
-                .any(|current| current.text == entry.text)
-            {
+            if known.insert(entry.text.clone()) {
                 let mut entry = entry.clone();
                 categories::retain_category(&mut entry, &categories);
                 latest.entries.push(entry);
@@ -413,6 +419,15 @@ impl ClipboardHistoryStore {
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or_else(|| std::path::Path::new("."));
         let bytes = serde_json::to_vec(entries).expect("clipboard entries are serializable");
+        // 写之前先过读入时的字节界：宁可这次保存失败、旧文件原样保留，
+        // 也不能写出一份下次读不回来的历史（条数没到 999999、但每条都接近
+        // 单条上限时先撞到的是这个界）。
+        if bytes.len() as u64 > MAX_HISTORY_BYTES {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "clipboard history exceeds size limit",
+            ));
+        }
         #[cfg(unix)]
         {
             let directory = crate::storage::open_private_directory(parent)?;
@@ -760,10 +775,36 @@ mod tests {
             .iter()
             .any(|entry| entry.text == "synthetic-0"));
         assert_eq!(narrow.limit(), 50);
+        // 不在档位里的值落到默认档 999999，不再是旧默认 50。
         assert_eq!(
             ClipboardHistoryStore::open_with_limit(&path, 75).limit(),
-            50
+            DEFAULT_CLIPBOARD_HISTORY_LIMIT
         );
+    }
+
+    #[test]
+    fn default_limit_is_999999_and_keeps_more_than_the_old_maximum() {
+        assert_eq!(DEFAULT_CLIPBOARD_HISTORY_LIMIT, 999_999);
+        assert_eq!(MAX_ENTRIES, 999_999);
+        assert_eq!(CLIPBOARD_HISTORY_LIMITS, [50, 100, 200, 500, 1000, 999_999]);
+        // 解码条数界和文件字节界都是固定界，不随条数上限乘出几百 GB。
+        assert_eq!(MAX_INPUT_ENTRIES, 1_099_999);
+        assert_eq!(MAX_HISTORY_BYTES, 1024 * 1024 * 1024);
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.json");
+        // 1228 条：旧上限 1000 会截断，默认档要全部留住，顺序不变。
+        let values: Vec<_> = (0..1228)
+            .map(|index| format!("synthetic-{index}"))
+            .collect();
+        fs::write(&path, serde_json::to_vec(&values).unwrap()).unwrap();
+        let mut store = ClipboardHistoryStore::open(&path);
+        assert_eq!(store.limit(), 999_999);
+        store.load().unwrap();
+        assert_eq!(store.entries().len(), 1228);
+        assert_eq!(store.entries()[0].text, "synthetic-0");
+        assert_eq!(store.entries()[1227].text, "synthetic-1227");
+        // 预留按实际条数，不按 999999 上限。
+        assert_eq!(store.entries.capacity(), 1228);
     }
 
     #[test]

@@ -957,20 +957,23 @@ if ! rg -q 'forgetCurrentClip\(\);' <<< "$edit_body" \
   echo "Android clipboard edit must open the app's CLIPBOARD_EDIT page with the entry's key after forgetting the current clip, never a dialog in the input method (#5971)" >&2
   exit 1
 fi
-# 「搜索」打开应用里可搜索的剪贴板历史页，不在键盘里放查询框（#5973）。打开之前同样把系统剪贴板当前那一条记为已处理，用户可能在那一页删掉或改掉它。页面名必须和 PageId 一致，入口要在面板顶行里。
+# 「搜索」在键盘面板内搜本机历史（百度式）：认证通过后进入面板搜索模式，打字进查询串实时过滤、点结果直接上屏，不再跳应用里的搜索页，也不在键盘里放 EditText 查询框。进入之前同样把系统剪贴板当前那一条记为已处理，用户可能在结果里删掉或改掉它。应用内搜索页保留在设置里，页面名必须和 PageId 一致，入口要在面板顶行里。
 search_body=$(rg -A 6 'void openClipboardSearch\(' \
   "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" || true)
-if ! rg -q 'forgetCurrentClip\(\);' <<< "$search_body" \
-  || ! rg -q 'putReturnToCaller\(args\);' <<< "$search_body" \
-  || ! rg -q 'openHostPage\(ClipboardSearchPolicy\.SEARCH_PAGE, args\)' <<< "$search_body" \
+if ! rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
+  || ! rg -q 'forgetCurrentClip\(\);' <<< "$search_body" \
+  || ! rg -q 'imePanels\.enterClipboardSearch\(\);' <<< "$search_body" \
+  || rg -q 'openHostPage\(ClipboardSearchPolicy\.SEARCH_PAGE' <<< "$search_body" \
   || rg -q 'new (AlertDialog|PopupMenu|EditText)' <<< "$search_body" \
   || ! rg -q 'public static final String SEARCH_PAGE = "CLIPBOARD_SEARCH";' \
     "$repo_root/platforms/android/java/app/msime/android/clipboard/ClipboardSearchPolicy.java" \
   || ! rg -q '^    CLIPBOARD_SEARCH\("ClipboardSearchPage", ' \
     "$repo_root/platforms/android/java/app/msime/android/home/PageId.java" \
   || ! rg -q 'clipboardAction\(header, "搜索", s::openClipboardSearch\)' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'ClipboardSearchPolicy\.filter\(items, clipboardSearchQuery\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java"; then
-  echo "Android clipboard search must open the app's CLIPBOARD_SEARCH page from the panel header after forgetting the current clip, never a query field in the input method (#5973)" >&2
+  echo "Android clipboard search must enter in-panel search from the panel header after authentication and forgetting the current clip, filtering through ClipboardSearchPolicy, never a query field in the input method or a jump to the app page" >&2
   exit 1
 fi
 # 搜索框固定在剪贴板历史页顶部；结果列表滚动时不得把查询框一起卷走（#9958）。

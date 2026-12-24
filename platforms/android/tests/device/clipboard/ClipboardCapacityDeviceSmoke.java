@@ -7,10 +7,10 @@ import java.nio.file.Files;
 import java.util.List;
 import org.json.JSONObject;
 
-/** 在原生 APK 上验收设置容量经 JNI 传给主模式与访客模式，重开后仍保留超过默认上限的记录。 */
+/** 在原生 APK 上验收 999999 上限经 JNI 传给主模式与访客模式，重开后仍保留超过旧上限 1000 的记录。 */
 public final class ClipboardCapacityDeviceSmoke extends DeviceSmoke {
     @Override protected String successDescription() {
-        return "main and visitor clipboard histories retain sixty synthetic entries at the saved capacity";
+        return "main and visitor clipboard histories retain 1100 synthetic entries at the 999999 limit";
     }
 
     @Override protected void runChecks() throws Exception {
@@ -32,9 +32,9 @@ public final class ClipboardCapacityDeviceSmoke extends DeviceSmoke {
         byte[] mainBackup = Files.exists(main.toPath()) ? Files.readAllBytes(main.toPath()) : null;
         byte[] visitorBackup = Files.exists(visitor.toPath()) ? Files.readAllBytes(visitor.toPath()) : null;
         try {
-            // 容量和开关在同一次保存里写：前一个套件留下的键盘若还在每秒读偏好，读到「剪贴板历史关」会按产品规则清空主模式历史（ClipboardHistoryRetentionPolicy），只改容量时这一清会落在写入六十条和重开读取之间，主模式就读不满六十条。
-            owner.stage = "save one hundred entry limit with history on";
-            if (!savePair(loadPreferences, savePreferences, context, 100, true))
+            // 容量和开关在同一次保存里写：前一个套件留下的键盘若还在每秒读偏好，读到「剪贴板历史关」会按产品规则清空主模式历史（ClipboardHistoryRetentionPolicy），只改容量时这一清会落在写入记录和重开读取之间，主模式就读不满。
+            owner.stage = "save 999999 entry limit with history on";
+            if (!savePair(loadPreferences, savePreferences, context, 999999, true))
                 throw new AssertionError("Clipboard capacity could not be saved");
             verifyMode(context, owner, "MAIN", false);
             verifyMode(context, owner, "VISITOR", false);
@@ -67,23 +67,23 @@ public final class ClipboardCapacityDeviceSmoke extends DeviceSmoke {
         Method add = store.getMethod("add", String.class);
         Method load = store.getMethod("load");
         Method limit = store.getMethod("limit");
-        owner.stage = "capture sixty entries in " + mode;
+        owner.stage = "capture 1100 entries in " + mode;
         Object history = forMode.invoke(null, context, mode);
         clear.invoke(history);
-        for (int index = 0; index < 60; index++) {
+        for (int index = 0; index < 1100; index++) {
             String rejected = (String) add.invoke(history, String.format(java.util.Locale.ROOT,
                 "Synthetic clipboard %s %03d", mode, index));
             if (rejected != null) throw new AssertionError("Synthetic clipboard entry was rejected");
             if (index == 0 && delayedDisable)
                 ClipboardRetentionRaceDeviceChecks.deliverOldDisable(owner, loader, history, mode);
         }
-        owner.stage = (delayedDisable ? "reopen after delayed disable in " : "reopen sixty entries in ") + mode;
+        owner.stage = (delayedDisable ? "reopen after delayed disable in " : "reopen 1100 entries in ") + mode;
         Object reopened = forMode.invoke(null, context, mode);
         int retained = ((List<?>) load.invoke(reopened)).size();
         int reopenedLimit = (Integer) limit.invoke(reopened);
-        if (retained != 60 || reopenedLimit != 100)
+        if (retained != 1100 || reopenedLimit != 999999)
             throw new AssertionError("Saved clipboard capacity did not reach this mode: retained "
-                + retained + " of 60, limit " + reopenedLimit + " instead of 100");
+                + retained + " of 1100, limit " + reopenedLimit + " instead of 999999");
     }
 
     /** 在一次读改写里同时写容量和剪贴板历史开关；保存被拒或失败时返回 false。 */

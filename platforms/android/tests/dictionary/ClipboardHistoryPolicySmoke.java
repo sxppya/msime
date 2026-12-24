@@ -34,13 +34,25 @@ public final class ClipboardHistoryPolicySmoke {
             == ClipboardHistoryPolicy.Rejection.TOO_LONG,
             "a reason this host does not know must not be guessed as FULL");
 
-        check(ClipboardHistoryPolicy.DEFAULT_LIMIT == 50, "the default limit is fifty entries");
-        check(ClipboardHistoryPolicy.LIMITS.length == 5
-            && ClipboardHistoryPolicy.LIMITS[4] == 1000, "all supported limits are exposed");
+        // 本机上限固定 999999：默认、唯一档位和面板最大值都是这一档，旧偏好里的
+        // 50/100/200/500/1000 读出来一律落到 999999，不用去设置里改。
+        check(ClipboardHistoryPolicy.DEFAULT_LIMIT == 999999, "the default limit is 999999 entries");
+        check(ClipboardHistoryPolicy.LIMIT == 999999, "the panel maximum is 999999 entries");
+        check(ClipboardHistoryPolicy.LIMITS.length == 1
+            && ClipboardHistoryPolicy.LIMITS[0] == 999999, "only the 999999 limit is offered");
+        check(ClipboardHistoryPolicy.limit(null) == 999999, "missing preferences read as 999999");
+        // limit(preferences) 对不支持的值一律回 DEFAULT_LIMIT，所以旧档位只要
+        // 不再受支持，读出来就是 999999（JSONObject 在 JVM 冒烟里是 android.jar 桩，
+        // 这里只测判据本身）。
+        for (int old : new int[] {50, 100, 200, 500, 1000, 75}) {
+            check(!ClipboardHistoryPolicy.isSupportedLimit(old),
+                "the old limit " + old + " is no longer offered and reads as 999999");
+        }
+        check(ClipboardHistoryPolicy.isSupportedLimit(999999), "999999 is supported");
         for (ClipboardHistoryPolicy.Rejection rejection : ClipboardHistoryPolicy.Rejection.values())
             check(!ClipboardHistoryPolicy.message(rejection).isEmpty(), "each refusal is worded");
         check(ClipboardHistoryPolicy.message(ClipboardHistoryPolicy.Rejection.FULL)
-            .contains(String.valueOf(ClipboardHistoryPolicy.DEFAULT_LIMIT)), "FULL names the default limit");
+            .contains("999999"), "FULL names the 999999 limit");
         check(!ClipboardHistoryPolicy.message(ClipboardHistoryPolicy.Rejection.EMPTY)
             .equals(ClipboardHistoryPolicy.message(ClipboardHistoryPolicy.Rejection.TOO_LONG)),
             "the two refusals ask for different things");

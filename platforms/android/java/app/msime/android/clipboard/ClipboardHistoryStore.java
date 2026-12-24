@@ -287,7 +287,8 @@ public final class ClipboardHistoryStore {
         updateLimit(value);
         if (value == null) throw new IllegalStateException("Clipboard history unavailable");
         categories = parseCategories(value);
-        List<ClipboardHistory.Item> items = new ArrayList<>(limit);
+        // 上限是 999999，不能按上限预分配；按实际条数封顶。
+        List<ClipboardHistory.Item> items = new ArrayList<>(Math.min(limit, 1024));
         JSONArray entries = value == null ? null : value.optJSONArray("entries");
         if (entries == null) return items;
         for (int index = 0; index < entries.length(); index++) {

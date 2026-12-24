@@ -3,7 +3,7 @@ import app.msime.android.ClipboardSearchPolicy;
 import java.util.List;
 import java.util.Locale;
 
-/** #5973：应用里可搜索的剪贴板历史页按查询筛条目，顺序不变，筛不出时说出查询。 */
+/** 键盘面板内搜索与应用里可搜索的剪贴板历史页（#5973）共用的过滤规则：按查询筛条目，顺序不变，筛不出时说出查询。 */
 public final class ClipboardSearchPolicySmoke {
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
@@ -85,6 +85,20 @@ public final class ClipboardSearchPolicySmoke {
         check(ClipboardSearchPolicy.currentEditItem(recaptured, "合成会议纪要") == null,
             "the entry is found by its whole text, not a prefix");
         check(ClipboardSearchPolicy.currentEditItem(null, "合成会议纪要第二段") == null, "an unreadable history has no edit item");
+
+        // 大历史（1228 条，超过旧上限 1000）按关键字筛：只留命中的，顺序不变。
+        java.util.List<ClipboardHistory.Item> large = new java.util.ArrayList<>(1228);
+        for (int index = 0; index < 1228; index++) {
+            large.add(new ClipboardHistory.Item(
+                index % 100 == 0 ? "合成关键字记录" + index : "合成普通记录" + index,
+                2000 - index, false));
+        }
+        java.util.List<ClipboardHistory.Item> hits = ClipboardSearchPolicy.filter(large, "关键字");
+        check(hits.size() == 13, "a keyword finds every hit in a 1228-entry history");
+        check(hits.get(0).text().equals("合成关键字记录0")
+            && hits.get(12).text().equals("合成关键字记录1200"), "hits keep history order");
+        check(ClipboardSearchPolicy.filter(large, "").size() == 1228,
+            "an empty query shows the whole large history");
 
         // 键盘写死的页面名要和 PageId 的枚举名同形；PageId 本身进不了 JVM 编译，两边一致由 check-host.sh 核对。
         check(ClipboardSearchPolicy.SEARCH_PAGE.matches("[A-Z][A-Z0-9_]*"), "the page name is a PageId constant name");

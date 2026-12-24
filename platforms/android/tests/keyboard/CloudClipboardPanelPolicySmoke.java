@@ -117,14 +117,14 @@ public final class CloudClipboardPanelPolicySmoke {
         // #5905：顶行居中的「已存条数/上限」。
         check(CloudClipboardPanelPolicy.limit(Tab.LOCAL) == ClipboardHistoryPolicy.DEFAULT_LIMIT, "the local default limit is shared");
         check(CloudClipboardPanelPolicy.limit(Tab.CLOUD) == CloudClipboardApi.MAX_ITEMS, "the cloud limit is the service's");
-        check("0/50".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 0)), "an empty local history reads 0/50");
-        check("10/50".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 10)), "ten local entries read 10/50");
-        check("50/50".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 50)), "a full local history reads 50/50");
+        check("0/999999".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 0)), "an empty local history reads 0/999999");
+        check("1228/999999".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 1228)), "1228 local entries read 1228/999999");
+        check("999999/999999".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 999999)), "a full local history reads 999999/999999");
         check(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, null).isEmpty(), "an unreadable or disabled local history shows no count");
-        check("本机已存 10 条，最多 50 条".equals(CloudClipboardPanelPolicy.countDescription(Tab.LOCAL, 10)),
+        check("本机已存 10 条，最多 999999 条".equals(CloudClipboardPanelPolicy.countDescription(Tab.LOCAL, 10)),
             "the screen reader hears what the count means");
-        check("10/500".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 10, 500)),
-            "the selected local limit is shown");
+        check("10/999999".equals(CloudClipboardPanelPolicy.countLabel(Tab.LOCAL, 10, 999999)),
+            "the local limit is shown");
         check(CloudClipboardPanelPolicy.countDescription(Tab.LOCAL, null).isEmpty(), "no count, nothing to announce");
         Integer cloudReady = CloudClipboardPanelPolicy.cloudCount(Status.READY, 3);
         check(cloudReady != null && cloudReady == 3, "a ready cloud list is counted");

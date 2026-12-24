@@ -4856,6 +4856,15 @@ impl Preferences {
         self.keyboard_reranker_migrated = true;
     }
 
+    /// 读入偏好文档时把本机剪贴板历史上限一律定到 999999：旧文档里存着的
+    /// 50/100/200/500/1000（多半是旧默认值，不是用户选的）不再生效，装上新版
+    /// 不用去设置里改档位。设置界面也只提供这一档，所以每次读都定到同一值
+    /// 不会和用户后来的选择打架。只改内存里读到的这份，文件等下一次真正的
+    /// 保存才带上新值，在那之前每次读都得到同样的结果。
+    fn settle_clipboard_history_limit(&mut self) {
+        self.clipboard_history_limit = crate::clipboard::DEFAULT_CLIPBOARD_HISTORY_LIMIT;
+    }
+
     /// 读出文档时把火山方舟预设下存着的已下线模型换成接替模型（见 [`RETIRED_VOLCENGINE_MODELS`]）：文本润色的 `polish_model`、AI 联想当前的 `model` 和火山方舟槽位里记住的模型都看。只认那两个旧名字，用户自己填的其他模型原样保留。AI 联想的 `model` 留空会被当成没配置，所以这里写接替模型的名字而不是清空。只改内存里读到的这份，文件等下一次保存才改写。
     fn retire_unavailable_volcengine_models(&mut self) {
         let voice = &mut self.voice_input;
@@ -6675,7 +6684,7 @@ pub enum PreferencesError {
         "云候选配置无效：请检查地址、方法、请求头、JSON 模板、响应路径和超时（100–10000 毫秒）"
     )]
     InvalidCloudCandidateProvider,
-    #[error("clipboard history limit must be one of 50, 100, 200, 500 or 1000")]
+    #[error("clipboard history limit must be one of 50, 100, 200, 500, 1000 or 999999")]
     InvalidClipboardHistoryLimit,
     #[error("preferences patch must be an object with supported fields")]
     InvalidPatch,
@@ -6959,6 +6968,7 @@ impl PreferencesStore {
             .preferences
             .settle_translation_ai_selection(TRANSLATION_AI_WAS_IMPLICIT);
         snapshot.preferences.settle_keyboard_reranker_default();
+        snapshot.preferences.settle_clipboard_history_limit();
         // 读到哪份文档就按哪份文档的代理设置发请求：设置窗口和输入宿主都可能建 HTTP 客户端，
         // 每个进程自己那份 `network::current` 由它读到的最近一版偏好决定（见 `crate::network`）。
         crate::network::install(&snapshot.preferences.network);
@@ -8018,6 +8028,7 @@ fn salvage_preferences(
     preferences.settle_smart_punctuation_default(SMART_PUNCTUATION_WAS_OFF_BY_DEFAULT);
     preferences.settle_translation_ai_selection(TRANSLATION_AI_WAS_IMPLICIT);
     preferences.settle_keyboard_reranker_default();
+    preferences.settle_clipboard_history_limit();
     Ok(Salvage {
         preferences,
         kept,

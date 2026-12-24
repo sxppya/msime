@@ -1394,6 +1394,7 @@ final class ImePanels {
         boolean cloudAllowed = !passwordPaste && cloudClipboardTabAvailable();
         if (!CloudClipboardPanelPolicy.panelAvailable(s.clipboardHistoryEnabled, cloudAllowed, passwordPaste)
                 || s.clipboardSurface == null) return;
+        exitClipboardSearch(false);
         // Clipboard entries are independent editor text. Finish the active composition when the
         // panel opens, matching the symbol and emoji panels instead of leaving stale preedit behind
         // while the user browses history.
@@ -1488,6 +1489,7 @@ final class ImePanels {
 
     void selectClipboardTab(CloudClipboardPanelPolicy.Tab tab) {
         if (tab == CloudClipboardPanelPolicy.Tab.CLOUD && !cloudClipboardTabAvailable()) return;
+        exitClipboardSearch(false);
         s.clipboardTab = tab;
         clipboardClearPending = false;
         clipboardMoreOpen = false;
@@ -1751,6 +1753,112 @@ final class ImePanels {
     private boolean clipboardSelectionMode;
     private final java.util.Set<String> clipboardSelectedTexts = new java.util.LinkedHashSet<>();
 
+    /**
+     * 面板内搜索本机历史（百度式）：顶行「搜索」进入后，剪贴板层缩到键盘列上方
+     * 新增的占位区里，候选条和按键区在下面照常可用；打字上屏的文字不进原输入框，
+     * 而是进 {@link #clipboardSearchQuery} 实时过滤列表，点结果直接插入原输入框。
+     * 查询只在本机历史里筛（{@link ClipboardSearchPolicy}），不搜云端。
+     */
+    private boolean clipboardSearchActive;
+    private String clipboardSearchQuery = "";
+    /** 上一次过滤的快照、查询和结果：无关重画不重复全量扫描大历史。 */
+    private java.util.List<ClipboardHistory.Item> clipboardSearchCacheSnapshot;
+    private String clipboardSearchCacheQuery;
+    private java.util.List<ClipboardHistory.Item> clipboardSearchCacheItems;
+    /** 搜索时列表区（含顶行）的高度；进入时按键盘高度封顶，横屏不把按键挤没。 */
+    private static final int CLIPBOARD_SEARCH_HEIGHT_DP = 208;
+
+    boolean clipboardSearchActive() {
+        return clipboardSearchActive;
+    }
+
+    String clipboardSearchQuery() {
+        return clipboardSearchQuery;
+    }
+
+    void enterClipboardSearch() {
+        if (!clipboardPanelOpen()) showClipboardHistory();
+        if (!clipboardPanelOpen()) return;
+        clipboardSearchActive = true;
+        clipboardSearchQuery = "";
+        clipboardClearPending = false;
+        clipboardMoreOpen = false;
+        clipboardActionText = null;
+        clipboardSwipedText = null;
+        clipboardSelectionMode = false;
+        clipboardSelectedTexts.clear();
+        // 详情/分词/分类选择器在 render 里优先于列表，搜索时必须让开，退出后回普通列表。
+        clipboardDetailItem = null;
+        clipboardSegments = null;
+        clipboardSegmentSelected = null;
+        resetClipboardCategoryPicker();
+        s.beginClipboardSearchInput();
+        applyClipboardSearchLayout();
+        renderClipboardHistory();
+        if (s.clipboardScroll != null) s.clipboardScroll.scrollTo(0, 0);
+    }
+
+    /** 退出搜索：取消未上屏的组字（不进原输入框也不进查询），恢复整层面板。 */
+    void exitClipboardSearch(boolean render) {
+        if (!clipboardSearchActive) return;
+        clipboardSearchActive = false;
+        clipboardSearchQuery = "";
+        s.command(3);
+        s.endClipboardSearchInput();
+        applyClipboardSearchLayout();
+        if (render && clipboardPanelOpen()) renderClipboardHistory();
+    }
+
+    /** 输入视图重建时只清状态：新视图的占位区和面板层本来就是默认尺寸。 */
+    void resetClipboardSearch() {
+        clipboardSearchActive = false;
+        clipboardSearchQuery = "";
+    }
+
+    void appendClipboardSearchQuery(String text) {
+        if (!clipboardSearchActive || text == null || text.isEmpty()) return;
+        clipboardSearchQuery += text;
+        if (s.clipboardScroll != null) s.clipboardScroll.scrollTo(0, 0);
+        renderClipboardHistory();
+    }
+
+    void deleteClipboardSearchQuery() {
+        if (!clipboardSearchActive || clipboardSearchQuery.isEmpty()) return;
+        java.text.BreakIterator breaks = java.text.BreakIterator.getCharacterInstance();
+        breaks.setText(clipboardSearchQuery);
+        breaks.last();
+        int start = breaks.previous();
+        clipboardSearchQuery = start <= 0 ? "" : clipboardSearchQuery.substring(0, start);
+        renderClipboardHistory();
+    }
+
+    void clearClipboardSearchQuery() {
+        if (!clipboardSearchActive || clipboardSearchQuery.isEmpty()) return;
+        clipboardSearchQuery = "";
+        renderClipboardHistory();
+    }
+
+    /**
+     * 搜索时在键盘列顶部撑起一块占位区，窗口向上长高，剪贴板层只盖占位区；
+     * 候选条和按键区在下面照常画、照常打字。退出时占位区收回 0，面板恢复整层。
+     */
+    private void applyClipboardSearchLayout() {
+        if (s.clipboardSearchSpacer == null || s.clipboardSurface == null) return;
+        int height = 0;
+        if (clipboardSearchActive) {
+            height = s.pixels(CLIPBOARD_SEARCH_HEIGHT_DP);
+            int surfaceHeight = s.keyboardSurface == null ? 0 : s.keyboardSurface.getHeight();
+            if (surfaceHeight > 0) height = Math.min(height, surfaceHeight * 3 / 5);
+        }
+        s.clipboardSearchSpacer.setLayoutParams(LayoutPolicy.matchWidthHeightPx(height));
+        if (clipboardSearchActive) {
+            s.clipboardSurface.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, height, Gravity.TOP));
+        } else {
+            s.clipboardSurface.setLayoutParams(LayoutPolicy.frameMatchParentParams());
+        }
+    }
+
     /** 选择器关闭或重开后，旧移动操作的回调不能覆盖新面板。 */
     private long clipboardCategoryGeneration;
 
@@ -1968,12 +2076,28 @@ final class ImePanels {
         if (!passwordPaste && !cloud && s.clipboardHistoryEnabled && clipboardHistorySnapshot != null) {
             items = clipboardHistorySnapshot;
             if (categories) clipboardCategoryLabel();
-            if (clipboardCategory != null) {
+            if (clipboardCategory != null && !clipboardSearchActive) {
                 java.util.List<ClipboardHistory.Item> filtered = new java.util.ArrayList<>();
                 for (ClipboardHistory.Item item : items) {
                     if (clipboardCategory.isEmpty() ? item.categoryId() == null
                         : clipboardCategory.equals(item.categoryId())) filtered.add(item);
                 }
+                items = filtered;
+            }
+        }
+        // 搜索筛的是全部本机历史，不受当前分类限制；规则复用应用内搜索页的那一套。
+        // 同一份快照同一个查询只扫一遍，无关重画（皮肤、撤销倒数等）直接用缓存结果。
+        if (clipboardSearchActive && items != null) {
+            if (clipboardSearchCacheSnapshot == items
+                    && clipboardSearchQuery.equals(clipboardSearchCacheQuery)
+                    && clipboardSearchCacheItems != null) {
+                items = clipboardSearchCacheItems;
+            } else {
+                java.util.List<ClipboardHistory.Item> filtered =
+                    ClipboardSearchPolicy.filter(items, clipboardSearchQuery);
+                clipboardSearchCacheSnapshot = items;
+                clipboardSearchCacheQuery = clipboardSearchQuery;
+                clipboardSearchCacheItems = filtered;
                 items = filtered;
             }
         }
@@ -1991,7 +2115,7 @@ final class ImePanels {
         LinearLayout moreSlot = null;
         boolean selecting = !cloud && s.clipboardHistoryEnabled && clipboardSelectionMode;
         // 等待确认清空时顶行整行给问句和两个按钮，分段先让出位置，窄屏上也放得下。
-        if (!confirmingClear && !selecting && !passwordPaste) {
+        if (!confirmingClear && !selecting && !passwordPaste && !clipboardSearchActive) {
             Button local = clipboardAction(header, categories ? clipboardCategoryLabel() : CloudClipboardPanelPolicy.TAB_LOCAL, () -> {
                 if (!categories) {
                     selectClipboardTab(CloudClipboardPanelPolicy.Tab.LOCAL);
@@ -2017,12 +2141,18 @@ final class ImePanels {
                 ? CloudClipboardPanelPolicy.cloudCount(s.cloudClipboardStatus, s.cloudClipboardItems.size())
                 : items == null ? null : items.size();
             TextView counter = ViewPolicy.centeredText(s,
-                CloudClipboardPanelPolicy.countLabel(s.clipboardTab, count,
-                    s.clipboardHistory.limit()), 12);
+                clipboardSearchActive
+                    ? clipboardSearchQuery.isEmpty()
+                        ? "搜索剪贴板历史"
+                        : "“" + clipboardSearchQuery + "” · " + (count == null ? 0 : count) + " 条"
+                    : CloudClipboardPanelPolicy.countLabel(s.clipboardTab, count,
+                        s.clipboardHistory.limit()), 12);
             KeyboardTypographyPolicy.setKeyTextSize(counter, 12);
             ViewPolicy.setMaxLinesEllipsized(counter, 1);
-            String description = CloudClipboardPanelPolicy.countDescription(s.clipboardTab, count,
-                s.clipboardHistory.limit());
+            String description = clipboardSearchActive
+                ? "正在搜索剪贴板历史，输入关键字实时过滤，点记录直接插入"
+                : CloudClipboardPanelPolicy.countDescription(s.clipboardTab, count,
+                    s.clipboardHistory.limit());
             if (description.isEmpty()) ViewPolicy.hideFromAccessibility(counter);
             else counter.setContentDescription(description);
             // 计数只占实际文字宽度，空白留在操作键之后。
@@ -2084,6 +2214,11 @@ final class ImePanels {
             Button remove = clipboardAction(header, "删除", () -> s.removeClipboardItems(
                 new java.util.ArrayList<>(clipboardSelectedTexts), this::exitClipboardSelection));
             ViewPolicy.setEnabled(remove, !clipboardSelectedTexts.isEmpty());
+        } else if (clipboardSearchActive) {
+            clipboardAction(header, "取消", () -> exitClipboardSearch(true));
+            if (!clipboardSearchQuery.isEmpty()) {
+                clipboardAction(header, "清除", this::clearClipboardSearchQuery);
+            }
         } else {
             // 顶行只留常用的搜索和多选，用得少的分类、导出、清空收进最右边的「更多」，常见宽度下一行放得下、不用横滑（#10037）。删除后的「撤销」不在顶行，浮在面板右下角（#10073，`updateClipboardUndo`）。
             if (passwordPaste) {
@@ -2099,11 +2234,11 @@ final class ImePanels {
             } else {
                 clipboardUndoAllowed = s.clipboardHistoryEnabled;
                 if (s.clipboardHistoryEnabled) {
-                    // 「搜索」打开应用里可搜索的剪贴板历史页（#5973）：键盘里没有可输入的文本框，查询框放在应用里。没有可搜的记录（空或读不出）时不放。
-                    if (items != null && !items.isEmpty()) {
-                        // 搜索通过认证后会关掉面板、去应用里的搜索页，重开面板时菜单已经收起，这里不必另外收。
+                    // 「搜索」在面板内按关键字搜本机历史：列表缩到键盘上方，打字进查询串实时过滤。
+                    // 没有可搜的记录（空或读不出）时不放。
+                    if (clipboardHistorySnapshot != null && !clipboardHistorySnapshot.isEmpty()) {
                         Button search = clipboardAction(header, "搜索", s::openClipboardSearch);
-                        ViewPolicy.setUiDescription(search, "在水杉应用里搜索剪贴板历史");
+                        ViewPolicy.setUiDescription(search, "在键盘里搜索剪贴板历史");
                     }
                     clipboardAction(header, "多选", () -> {
                         resetClipboardCategoryPicker();
@@ -2180,7 +2315,11 @@ final class ImePanels {
         } else if (items == null) {
             notes.add(clipboardNote(ClipboardHistoryLoadPolicy.status(clipboardHistoryLoading)));
         } else {
-            if (items.isEmpty()) {
+            if (items.isEmpty() && clipboardSearchActive) {
+                notes.add(clipboardNote(clipboardSearchQuery.isEmpty()
+                    ? "暂无剪贴板记录"
+                    : ClipboardSearchPolicy.emptyMessage(clipboardSearchQuery)));
+            } else if (items.isEmpty()) {
                 // 无痕输入、密码框和「不记录输入内容」的输入框都读得到剪贴板，只是故意不记；
                 // 「全部」视图为空时说清是哪一个，别让用户对着一片空以为复制没生效；自定义空分类仍保留分类提示。
                 ClipboardHistoryPolicy.Silence silence = clipboardCategory == null

@@ -224,6 +224,8 @@ public final class MSIMEInputService extends InputMethodService {
     PopupWindow nineKeyHoldPopup;
     ScrollView clipboardScroll;
     FrameLayout clipboardSurface;
+    /** 剪贴板面板内搜索时撑在键盘列顶部的占位区（平时 0 高）：窗口向上长高，搜索列表只盖这一块，候选条和按键区在下面照常打字。 */
+    View clipboardSearchSpacer;
     LinearLayout clipboardHeader;
     Button clipboardBackToTop;
     /** 删除（单条或多选）后浮在剪贴板面板右下角的大号「撤销」，带倒数（#10073、#10080）；没有可撤销的记录时收起。 */
@@ -1332,6 +1334,12 @@ public final class MSIMEInputService extends InputMethodService {
             private String pendingComposition;
             public void begin() { target.beginBatchEdit(); }
             public boolean commit(String text) {
+                // 面板内搜索时选词上屏的是查询关键字，不进原输入框，也不记打字统计。
+                if (imePanels.clipboardSearchActive()) {
+                    editorCompositionSuppressed = true;
+                    imePanels.appendClipboardSearchQuery(text);
+                    return true;
+                }
                 editorCompositionSuppressed = false;
                 boolean committed = target.commitText(text, 1);
                 if (committed) {
@@ -1390,6 +1398,11 @@ public final class MSIMEInputService extends InputMethodService {
                 }
             }
             public boolean finish() {
+                // 搜索组字从没写进原输入框，没有组字区可结束；抑制保持到退出搜索。
+                if (imePanels.clipboardSearchActive()) {
+                    editorCompositionSuppressed = true;
+                    return true;
+                }
                 boolean finished = target.finishComposingText();
                 editorCompositionSuppressed = false;
                 if (finished) selectionEcho.finish();
@@ -1397,11 +1410,13 @@ public final class MSIMEInputService extends InputMethodService {
                 return finished;
             }
             public boolean select(int start, int end) {
+                if (imePanels.clipboardSearchActive()) return true;
                 // 恢复用户点选的位置之后，回报的选区由编辑器决定，这里不去预测，退回到旧的保守行为。
                 selectionEcho.invalidate();
                 return target.setSelection(start, end);
             }
             public void positionCommitCursor(String text, String suffix) {
+                if (imePanels.clipboardSearchActive()) return;
                 if (target != connection || suffix.isEmpty() || !text.endsWith(suffix)) return;
                 android.view.inputmethod.ExtractedTextRequest request = new android.view.inputmethod.ExtractedTextRequest();
                 request.hintMaxChars = text.length();
@@ -1643,6 +1658,12 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     boolean commitText(String text, TypingSource source) {
+        // 面板内搜索时一切直输上屏（字母、数字、符号、表情、语音结果）都进查询串；
+        // 点搜索结果插入走 insertClipboardText，它先退出搜索再到这里，不会被误吞。
+        if (imePanels.clipboardSearchActive()) {
+            imePanels.appendClipboardSearchQuery(text);
+            return true;
+        }
         lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         dropDeferredToolbarTaps();
@@ -1666,6 +1687,8 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 删光标前 `length` 个 UTF-16 单元，并记下删完后的选区预期，免得这次删除迟到的回报把紧接着开始的新组字取消掉。有选区或组字区时删的位置由编辑器决定，追踪器会自己作废预期。 */
     boolean deleteBeforeCursor(int length) {
+        // 搜索时不删原输入框：智能标点、英文纠错、双击空格等替换路径一律放弃替换。
+        if (imePanels.clipboardSearchActive()) return false;
         lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         editorReads.invalidate();
@@ -1682,6 +1705,11 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 用户的退格（各布局删除键、表情和符号面板、手写、语音锁定面板）：先删选区，其余交给编辑器（{@link ImeEditorDelete}）。 */
     void deleteCodePointBeforeCursor() {
+        // 搜索且无组字时的退格删查询串最后一个字素；查询为空也吞掉，不删原输入框。
+        if (imePanels.clipboardSearchActive()) {
+            imePanels.deleteClipboardSearchQuery();
+            return;
+        }
         if (editorDelete.queueBehindPending()) return;
         dropDeferredToolbarTaps();
         if (!prepareDelete()) return;
@@ -1789,7 +1817,12 @@ public final class MSIMEInputService extends InputMethodService {
      * <p>个别应用不认这个 0，光标照样落在后半个后面（#6458）。写完马上读一次光标两侧的文字（同步查询编辑器当前内容，不等异步的选区回报），确认光标跑到了后半个后面才发左方向键退回去；照规矩处理的编辑器里光标后面就是后半个，不发任何按键，行为和原来一样。
      */
     boolean commitClosingMark(String closing, TypingSource source) {
-        if (connection == null || closing == null || closing.isEmpty()) return false;
+        if (closing == null || closing.isEmpty()) return false;
+        if (imePanels.clipboardSearchActive()) {
+            imePanels.appendClipboardSearchQuery(closing);
+            return true;
+        }
+        if (connection == null) return false;
         boolean committed;
         try { committed = connection.commitText(closing, 0); }
         catch (RuntimeException error) {
@@ -4402,7 +4435,8 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     private boolean englishSuggestionsActive() {
-        return directEnglishActive() && englishSuggestionsEnabled
+        // 搜索时英文直输的字母进查询串、不在编辑器里，按编辑器前文算的建议只会误导。
+        return !imePanels.clipboardSearchActive() && directEnglishActive() && englishSuggestionsEnabled
             && EditorPolicy.useEngine(editorInputType) && !EditorPolicy.prefersLatin(editorInputType)
             && !EditorPolicy.uri(editorInputType)
             && !EditorPolicy.password(editorInputType)
@@ -4427,7 +4461,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 英文直输时光标前完整的当前词，不跨选区、词中光标或被截断的前文；整行是否空闲（render 的 idle）看它，它是无建议框里用户开始打字的唯一信号（#10479）。 */
     private String typedEnglishWord() {
-        if (!directEnglishActive() || EditorPolicy.password(editorInputType)
+        if (imePanels.clipboardSearchActive() || !directEnglishActive() || EditorPolicy.password(editorInputType)
                 || !EditorPolicy.useEngine(editorInputType) || quickDeleteCursor(connection) < 0) return "";
         String word = englishWordBeforeCursor();
         if (word.isEmpty() || word.length() >= CAPITALIZATION_CONTEXT_LIMIT) return "";
@@ -5666,7 +5700,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 按下 `ascii` 是否该跨过光标右边那个补好的后半个；是的话返回它，并从记录里弹出。 */
     private String pairedClosingAhead(int ascii) {
-        if (pairedPunctuationStack.isEmpty()) return null;
+        if (imePanels.clipboardSearchActive() || pairedPunctuationStack.isEmpty()) return null;
         // 设成保留英文的键是普通字符，照常上屏 ASCII，不跨过补出的后半个。
         if (ascii < 0x80 && !japaneseKeyfaces()
             && punctuationMarks().preservesEnglish(String.valueOf((char) ascii))) return null;
@@ -5681,7 +5715,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 符号面板里轻点后半个 `symbol` 时，跨过光标右边补好的同一个后半个而不是再写一个；跨过了返回 true。规则同键盘的 {@link #pairedClosingAhead}。 */
     boolean stepOverPairedSymbol(String symbol) {
-        if (!pairedPunctuation || connection == null || pairedPunctuationStack.isEmpty()
+        if (imePanels.clipboardSearchActive() || !pairedPunctuation || connection == null || pairedPunctuationStack.isEmpty()
                 || symbol == null || hasEngineComposition()) return false;
         CharSequence following = textAfterCursor(symbol.length());
         if (following == null) {
@@ -5832,6 +5866,14 @@ public final class MSIMEInputService extends InputMethodService {
         // Space on a composing Zhuyin conversion is tone 1 or opens its list, as on a hardware keyboard; the commit command below would end the conversion and drop the pending syllable.
         if (session != 0 && view != null && ZhuyinInputPolicy.spaceIsEngineKey(zhuyinSchemeActive(),
                 InputViewValuePolicy.textOr(view, "spelling_symbols", "")) && character(' ', false)) {
+            lastSpaceCommitAt = 0L;
+            return;
+        }
+        // 搜索且无组字时空格进查询串；有组字时下面的选词路径照常走，候选经 sink 进查询。
+        // 英文直输/专用英文的空格在下面经 commitText 进查询，不在这里截断免得丢词。
+        if (imePanels.clipboardSearchActive() && !hasEngineComposition()
+                && !directEnglishActive() && !dedicatedEnglish) {
+            imePanels.appendClipboardSearchQuery(" ");
             lastSpaceCommitAt = 0L;
             return;
         }
@@ -6745,6 +6787,10 @@ public final class MSIMEInputService extends InputMethodService {
     void enter() {
         if (connection == null) return;
         if (commitFirstHandwritingCandidate()) return;
+        // 搜索且无组字时回车吞掉：不执行原输入框的编辑器动作，也不插换行。
+        // 有组字时下面的 command(2) 把候选确认进查询串。
+        if (imePanels.clipboardSearchActive() && !hasEngineComposition()
+                && !koreanHanjaListOpen() && !zhuyinListOpen()) return;
         // With a Korean Hanja list open Return chooses the highlighted Hanja, as Space does: only the session knows the highlight, so it is the candidate command (msime_client.h). With no list Return writes the syllable out and then does its editor action below.
         if (koreanHanjaListOpen() && command(1)) return;
         // An open Zhuyin list is chosen from the same way.
@@ -6856,6 +6902,11 @@ public final class MSIMEInputService extends InputMethodService {
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         finishPendingCompositionMarkerLoss();
         if (keyCode == KeyEvent.KEYCODE_BACK && imeFloatingAppearance.close()) return true;
+        // 面板内搜索时返回键先退出搜索（恢复整层面板），不收键盘。
+        if (keyCode == KeyEvent.KEYCODE_BACK && imePanels.clipboardSearchActive()) {
+            imePanels.exitClipboardSearch(true);
+            return true;
+        }
         // Every physical press counts once, whoever ends up handling it; the OS's auto-repeat does not.
         if (event.getRepeatCount() == 0) countKey(KeyPressIds.forKeyCode(keyCode));
         if (event.getRepeatCount() == 0 && physicalKeyboardEvent(event)) noteHardwareTyping();
@@ -6972,6 +7023,10 @@ public final class MSIMEInputService extends InputMethodService {
                 && !event.isMetaPressed()) {
             if (keyCode == KeyEvent.KEYCODE_DEL) {
                 clearEnglishSuggestions();
+                if (imePanels.clipboardSearchActive()) {
+                    if (!command(0)) imePanels.deleteClipboardSearchQuery();
+                    return true;
+                }
                 return super.onKeyDown(keyCode, event);
             }
             int unicode = event.getUnicodeChar();
@@ -7009,6 +7064,12 @@ public final class MSIMEInputService extends InputMethodService {
         // 组字中只按着 Ctrl 的回车上屏高亮候选的译文（#7079），也在下面的修饰键分支之前，否则那里会先把原文上屏、再把回车交给应用。
         if (handleTranslationCommitKey(keyCode, event)) return true;
         if (session == 0 || event.isCtrlPressed() || event.isAltPressed() || event.isMetaPressed()) {
+            // 快捷键交给应用之前先退出搜索，免得搜索状态留在换了焦点的编辑器上；
+            // 搜索组字只取消、不上屏，所以这里不走 command(2)。
+            if (imePanels.clipboardSearchActive()) {
+                imePanels.exitClipboardSearch(true);
+                return super.onKeyDown(keyCode, event);
+            }
             if (session != 0 && connection != null) {
                 // Preserve displayed source text before the editor handles a shortcut.
                 command(2);
@@ -7058,10 +7119,25 @@ public final class MSIMEInputService extends InputMethodService {
             }
         }
         int engineCommand = HardwareKeyPolicy.commandFor(keyCode);
-        if (engineCommand >= 0) return command(engineCommand) || super.onKeyDown(keyCode, event);
+        if (engineCommand >= 0) {
+            boolean handled = command(engineCommand);
+            if (!handled && imePanels.clipboardSearchActive()) {
+                // 搜索无组字时退格删查询字；方向键等不落到原输入框。
+                if (keyCode == KeyEvent.KEYCODE_DEL) imePanels.deleteClipboardSearchQuery();
+                return true;
+            }
+            return handled || super.onKeyDown(keyCode, event);
+        }
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE && imePanels.clipboardSearchActive()) {
+            imePanels.exitClipboardSearch(true);
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_SPACE && dedicatedEnglish) { space(); return true; }
         if (keyCode == KeyEvent.KEYCODE_SPACE && handwritingActive()) { space(); return true; }
-        if (keyCode == KeyEvent.KEYCODE_SPACE) return command(1) || super.onKeyDown(keyCode, event);
+        if (keyCode == KeyEvent.KEYCODE_SPACE) {
+            if (imePanels.clipboardSearchActive() && !hasEngineComposition()) { space(); return true; }
+            return command(1) || super.onKeyDown(keyCode, event);
+        }
         if (keyCode == KeyEvent.KEYCODE_ENTER) { enter(); return true; }
         int unicode = event.getUnicodeChar();
         // 普通组字里未被选词规则认领的硬件数字是字面输入；本地模式仍由引擎决定拼写、选词或原文回退。
@@ -7080,6 +7156,10 @@ public final class MSIMEInputService extends InputMethodService {
         if (koreanSchemeActive()) unicode = KoreanInputPolicy.hardwareCharacter(unicode, event.isShiftPressed());
         boolean handled = unicode >= 32 && unicode <= 126
             && character(unicode, event.isShiftPressed());
+        if (!handled && imePanels.clipboardSearchActive() && unicode >= 32 && unicode <= 126) {
+            imePanels.appendClipboardSearchQuery(String.valueOf((char) unicode));
+            return true;
+        }
         return handled || super.onKeyDown(keyCode, event);
     }
 
@@ -7773,6 +7853,8 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     void closeClipboardHistory() {
+        // 关面板（换输入框、密码框、切模式、插入完成）一律先退出搜索，恢复占位区与组字抑制。
+        imePanels.exitClipboardSearch(false);
         imePanels.invalidateClipboardHistoryLoad();
         imePanels.resetClipboardCategoryPicker();
         imePanels.dismissClipboardPreview();
@@ -9161,6 +9243,8 @@ public final class MSIMEInputService extends InputMethodService {
     void insertClipboardText(String text) {
         // 这里只判断是否有文字；重复检查共享存储的长度限制会让其他移动宿主保存的条目可见却无法插入。
         if (connection == null || !ClipboardHistoryPolicy.hasText(text)) return;
+        // 搜索结果点按直接上屏：先退出搜索（取消组字、恢复布局），结果才进原输入框而不是查询串。
+        imePanels.exitClipboardSearch(false);
         command(2);
         commitText(text);
         // 用户已经从剪贴板插入过了（面板里的历史、分词或工具栏上的「最近复制」），工具栏不再提供刚复制的那一条：否则关上面板后工具栏又换成刚插入的文字，剪贴板和表情按钮也跟着被替换掉。
@@ -9178,6 +9262,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (connection == null || !app.msime.android.ClipboardSelectionPolicy.canInsert(texts.size())) return;
         String joined = app.msime.android.ClipboardSelectionPolicy.insertionText(texts);
         if (!ClipboardHistoryPolicy.hasText(joined)) return;
+        imePanels.exitClipboardSearch(false);
         command(2);
         commitText(joined);
         recentClip.dismiss();
@@ -9716,18 +9801,29 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /**
-     * 面板顶行的「搜索」（#5973）：打开应用里可搜索的剪贴板历史页，在那里输入查询、复制、编辑或删除。键盘里没有可输入的文本框，查询框放在应用里，和编辑（#5971）一样；页面读的是同一份共享存储。
+     * 面板顶行的「搜索」：认证通过后就在键盘面板内搜本机历史（百度式）。列表缩到键盘上方，
+     * 打字上屏的文字进查询串实时过滤，点结果直接插入原输入框，不再跳到应用里复制回来；
+     * 应用内的搜索页（#5973）保留在设置里，读同一份共享存储、同一套过滤规则。
      *
-     * <p>打开之前和「编辑」一样把系统剪贴板当前那一条记为已处理：用户可能在那一页把它删掉或改掉，已处理身份存在本进程（`:ime`）的 SharedPreferences 里，应用进程写不了；不记的话回来一打开面板，补读又把它记了回来。
+     * <p>进入之前和「编辑」一样把系统剪贴板当前那一条记为已处理：用户可能在搜索结果里把它
+     * 删掉或改掉，不记的话下次打开面板补读又把它记了回来。
      */
     void openClipboardSearch() {
         authenticateClipboard("搜索", () -> {
             forgetCurrentClip();
-            android.os.Bundle args = new android.os.Bundle();
-            putReturnToCaller(args);
-            closeClipboardHistory();
-            openHostPage(ClipboardSearchPolicy.SEARCH_PAGE, args);
+            imePanels.enterClipboardSearch();
         });
+    }
+
+    /** 进入面板内搜索：组字只留在键盘上，不写进原输入框；上屏文字由各 commit 路径改道进查询串。 */
+    void beginClipboardSearchInput() {
+        editorCompositionSuppressed = true;
+        clearEnglishSuggestions();
+    }
+
+    /** 退出面板内搜索：恢复组字写回原输入框。搜索期间的组字已由退出路径取消，这里只解抑制。 */
+    void endClipboardSearchInput() {
+        editorCompositionSuppressed = false;
     }
 
     private boolean clipboardExportBusy;
@@ -11407,6 +11503,15 @@ public final class MSIMEInputService extends InputMethodService {
         spaceCopyNotice.cancel();
         hideVoiceEmptyNotice();
         imePanels.dismissClipboardPreview();
+        // 新输入视图的搜索占位区和面板层都是默认尺寸，旧搜索状态不能带进新编辑器（尤其密码框）；
+        // 搜索组字先取消，免得解抑制后下一次 apply 把它写进新编辑器。
+        if (imePanels.clipboardSearchActive()) {
+            boolean previousSuppressed = renderingSuppressed;
+            renderingSuppressed = true;
+            try { command(3); } finally { renderingSuppressed = previousSuppressed; }
+        }
+        imePanels.resetClipboardSearch();
+        editorCompositionSuppressed = false;
         cancelInputViewRefresh();
         deactivateHandwriting();
         candidateButtons.clear();
@@ -11531,6 +11636,9 @@ public final class MSIMEInputService extends InputMethodService {
         ViewPolicy.hide(floatingBar);
         keyboard.addView(floatingBar, LayoutPolicy.matchWidthHeightPx(
             pixels(FloatingKeyboardPolicy.BAR_HEIGHT_DP)));
+        // 剪贴板面板内搜索的占位区：平时 0 高，搜索时撑高让窗口向上长，列表盖在这一块上。
+        clipboardSearchSpacer = new View(this);
+        keyboard.addView(clipboardSearchSpacer, LayoutPolicy.matchWidthHeightPx(0));
         keyboard.addView(candidateRegion);
         // 功能面板和候选展开网格盖住键区但不盖顶部一行，设计里打开它们时工具栏或候选条仍在上面；顶部一行高度会变（读音行、释义行），所以跟着它的实际底边走。
         candidateRegion.addOnLayoutChangeListener((view, left, top, right, bottom,

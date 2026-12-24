@@ -535,7 +535,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             () -> SettingsNavigator.open(requireContext(), PageId.CLIPBOARD_CATEGORIES, null)).help(UiText.label("自定义分类名称，在键盘中手动移动记录"));
         int historyLimit = ClipboardHistoryPolicy.limit(preferences);
         clipboard.nav(UiText.label("历史记录上限"), null,
-            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help(UiText.label("可选 50 至 1000 条，满时替换最旧的未固定记录。单条超过 10000 个字符（按字素簇计）或 100000 个 UTF-8 字节时不保存"));
+            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help(UiText.label("上限 999999 条，满时替换最旧的未固定记录。单条超过 10000 个字符（按字素簇计）或 100000 个 UTF-8 字节时不保存"));
 
     }
 

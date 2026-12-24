@@ -8839,6 +8839,7 @@ fn mobile_clipboard_uses_separate_preferences_directory_for_capacity() {
     let store = PreferencesStore::new(&state);
     let snapshot = store.load().unwrap();
     let mut preferences = snapshot.preferences;
+    // 旧文档里存着的 100 读入时迁移到 999999，容量仍从单独的偏好目录读。
     preferences.clipboard_history_limit = 100;
     store.save(snapshot.revision, preferences).unwrap();
 
@@ -8861,7 +8862,7 @@ fn mobile_clipboard_uses_separate_preferences_directory_for_capacity() {
             assert_eq!(result["value"]["captured"], true);
         }
         let loaded = call(json!({"operation": "load"}));
-        assert_eq!(loaded["value"]["limit"], 100);
+        assert_eq!(loaded["value"]["limit"], 999999);
         assert_eq!(loaded["value"]["entries"].as_array().unwrap().len(), 60);
         let restarted = call(json!({"operation": "load"}));
         assert_eq!(restarted["value"]["entries"].as_array().unwrap().len(), 60);

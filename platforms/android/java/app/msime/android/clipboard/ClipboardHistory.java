@@ -3,7 +3,7 @@ package app.msime.android;
 /**
  * One clipboard history entry, as this keyboard draws it.
  *
- * <p>A data holder and nothing more. The ordering, the fifty-entry limit, eviction and the rule
+ * <p>A data holder and nothing more. The ordering, the entry limit, eviction and the rule
  * that a pinned entry is never evicted used to live here, in a second implementation of what the
  * shared store already did — and that second implementation was the reason this keyboard and the
  * settings page disagreed about what the history contained. They belong to the shared store now,

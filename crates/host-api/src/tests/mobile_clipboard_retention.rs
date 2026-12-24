@@ -11,7 +11,7 @@ fn delayed_disable_preserves_reenabled_history_and_explicit_clear_still_works() 
     assert!(!original.preferences.clipboard_history);
     let mut enabled = original.preferences;
     enabled.clipboard_history = true;
-    enabled.clipboard_history_limit = 100;
+    enabled.clipboard_history_limit = 999999;
     let saved = store.save(original.revision, enabled).unwrap();
     let call = |action: Value| {
         let request = serde_json::to_vec(&json!({

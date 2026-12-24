@@ -23,7 +23,7 @@ fn clipboard_preferences() -> Preferences {
     let mut preferences = chinese_preferences();
     preferences.local_modes.command = true;
     preferences.clipboard_history = true;
-    preferences.clipboard_history_limit = 50;
+    preferences.clipboard_history_limit = 999999;
     preferences
 }
 

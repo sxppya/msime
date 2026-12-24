@@ -16,10 +16,11 @@ package app.msime.android;
  * the system clipboard held any text to offer it in the first place.
  */
 public final class ClipboardHistoryPolicy {
-    public static final int DEFAULT_LIMIT = 50;
-    public static final int[] LIMITS = {50, 100, 200, 500, 1000};
-    /** 兼容只需要一个最大值的面板布局代码；实际存储容量来自共享偏好。 */
-    public static final int LIMIT = 1000;
+    /** 本机剪贴板历史上限固定为 999999 条：旧偏好里的 50–1000 档位读入时由共享层迁移到这一档，设置页也只提供这一档。 */
+    public static final int DEFAULT_LIMIT = 999999;
+    public static final int[] LIMITS = {999999};
+    /** 兼容只需要一个最大值的面板布局代码；实际存储容量来自共享偏好，同样是 999999。 */
+    public static final int LIMIT = 999999;
 
     /**
      * Why one save was refused.

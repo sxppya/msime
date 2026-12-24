@@ -2,8 +2,8 @@ import type { Preferences } from "../core/preferences-model";
 
 export type ClipboardHistoryPreferencesSource = Pick<Preferences, "clipboard_history">;
 
-export const clipboardHistoryLimits = [50, 100, 200, 500, 1000] as const;
-export const defaultClipboardHistoryLimit = 50;
+export const clipboardHistoryLimits = [999999] as const;
+export const defaultClipboardHistoryLimit = 999999;
 
 export function clipboardHistoryLimit(
   preferences?: Pick<Preferences, "clipboard_history_limit">,

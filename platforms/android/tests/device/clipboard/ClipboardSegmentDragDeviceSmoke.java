@@ -67,7 +67,7 @@ public final class ClipboardSegmentDragDeviceSmoke extends DeviceSmoke {
                 .put("scheme", "quanpin").put("last_chinese_scheme", "quanpin")
                 .put("touch_keyboard_layout", "twenty_six_key")
                 .put("touch_toolbar", new JSONObject().put("clipboard", true));
-            if (largeHistoryOnly) prefs.getJSONObject("preferences").put("clipboard_history_limit", 500);
+            if (largeHistoryOnly) prefs.getJSONObject("preferences").put("clipboard_history_limit", 999999);
             savePreferences(prefs);
             JSONObject localSettings = new JSONObject().put("platform.android.toolbar_hidden", false);
             if (largeHistoryOnly) localSettings.put("platform.android.clipboard_columns", "two");

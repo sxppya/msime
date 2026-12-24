@@ -8303,6 +8303,45 @@ fn keyboard_reranker_settle_turns_on_standard_but_keeps_off() {
     assert!(enhanced.sentence_association.neural_keyboard);
 }
 
+// 本机剪贴板历史上限固定 999999：新安装默认就是这一档，旧文档里存着的
+// 50/100/200/500/1000 读入时迁移到 999999（文件不变，下次保存才带上新值），
+// 不用去设置里改档位。不在档位里的值仍然校验失败，不会被迁移掩盖。
+#[test]
+fn clipboard_history_limit_defaults_and_migrates_to_999999() {
+    assert_eq!(Preferences::default().clipboard_history_limit, 999_999);
+    for old in [50, 100, 200, 500, 1000, 999_999] {
+        let directory = tempfile::tempdir().unwrap();
+        let store = PreferencesStore::new(directory.path());
+        let mut document = serde_json::json!({
+            "format_version": 1, "revision": 4,
+            "preferences": serde_json::to_value(Preferences::default()).unwrap()
+        });
+        document["preferences"]["clipboard_history_limit"] = serde_json::json!(old);
+        fs::write(store.path(), serde_json::to_vec(&document).unwrap()).unwrap();
+        let loaded = store.load().unwrap();
+        assert_eq!(loaded.preferences.clipboard_history_limit, 999_999, "{old}");
+        // 读入迁移只改内存里的这份，文件原样保留。
+        let written: serde_json::Value =
+            serde_json::from_slice(&fs::read(store.path()).unwrap()).unwrap();
+        assert_eq!(written["preferences"]["clipboard_history_limit"], old);
+    }
+    // 缺键的旧文档按默认 999999 读。
+    let mut document = serde_json::to_value(Preferences::default()).unwrap();
+    document
+        .as_object_mut()
+        .unwrap()
+        .remove("clipboard_history_limit");
+    let restored: Preferences = serde_json::from_value(document).unwrap();
+    assert_eq!(restored.clipboard_history_limit, 999_999);
+    // 不在档位里的值校验失败。
+    let mut invalid = Preferences::default();
+    invalid.clipboard_history_limit = 75;
+    assert!(matches!(
+        invalid.validate(),
+        Err(PreferencesError::InvalidClipboardHistoryLimit)
+    ));
+}
+
 // 各个已发布版本写下的文档都没有标记、存着默认的「标准」：读入时都按「增强」读，文件不变。
 #[test]
 fn released_documents_read_as_enhanced() {
