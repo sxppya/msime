@@ -975,7 +975,9 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || ! rg -q 'expandClipboardSearch\(\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
-  || ! rg -q '输入关键字搜索本机历史' \
+  || rg -q '输入关键字搜索本机历史' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'clipboardSearchCursorBlink' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || ! rg -q 'overlay == clipboardSurface && imePanels\.clipboardSearchActive\(\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \

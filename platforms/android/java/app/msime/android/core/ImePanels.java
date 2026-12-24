@@ -1763,6 +1763,17 @@ final class ImePanels {
     private String clipboardSearchQuery = "";
     /** 回车（搜索键）后列表区展开到更高，方便翻结果；再打字或退出搜索时收回。 */
     private boolean clipboardSearchExpanded;
+    /** 当前画着的搜索框（每次重画换新）与它的光标闪烁状态；退出搜索/重画时停掉旧框的定时器。 */
+    private TextView clipboardSearchBox;
+    private Integer clipboardSearchCount;
+    private boolean clipboardSearchCursorOn = true;
+    private final Runnable clipboardSearchCursorBlink = () -> {
+        if (!clipboardSearchActive || clipboardSearchBox == null
+                || !clipboardSearchBox.isAttachedToWindow()) return;
+        clipboardSearchCursorOn = !clipboardSearchCursorOn;
+        clipboardSearchBox.setText(clipboardSearchBoxText());
+        clipboardSearchBox.postDelayed(ImePanels.this.clipboardSearchCursorBlink, 530);
+    };
     /** 上一次过滤的快照、查询和结果：无关重画不重复全量扫描大历史。 */
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheSnapshot;
     private String clipboardSearchCacheQuery;
@@ -1785,6 +1796,7 @@ final class ImePanels {
         clipboardSearchActive = true;
         clipboardSearchQuery = "";
         clipboardSearchExpanded = false;
+        clipboardSearchCursorOn = true;
         clipboardClearPending = false;
         clipboardMoreOpen = false;
         clipboardActionText = null;
@@ -1805,6 +1817,7 @@ final class ImePanels {
     /** 退出搜索：取消未上屏的组字（不进原输入框也不进查询），恢复整层面板。 */
     void exitClipboardSearch(boolean render) {
         if (!clipboardSearchActive) return;
+        stopClipboardSearchCursorBlink();
         clipboardSearchActive = false;
         clipboardSearchQuery = "";
         clipboardSearchExpanded = false;
@@ -1816,6 +1829,7 @@ final class ImePanels {
 
     /** 输入视图重建时只清状态：新视图的占位区和面板层本来就是默认尺寸。 */
     void resetClipboardSearch() {
+        stopClipboardSearchCursorBlink();
         clipboardSearchActive = false;
         clipboardSearchQuery = "";
         clipboardSearchExpanded = false;
@@ -1832,6 +1846,7 @@ final class ImePanels {
     void appendClipboardSearchQuery(String text) {
         if (!clipboardSearchActive || text == null || text.isEmpty()) return;
         clipboardSearchQuery += text;
+        clipboardSearchCursorOn = true;
         clipboardSearchExpanded = false;
         applyClipboardSearchLayout();
         if (s.clipboardScroll != null) s.clipboardScroll.scrollTo(0, 0);
@@ -1845,7 +1860,39 @@ final class ImePanels {
         breaks.last();
         int start = breaks.previous();
         clipboardSearchQuery = start <= 0 ? "" : clipboardSearchQuery.substring(0, start);
+        clipboardSearchCursorOn = true;
         renderClipboardHistory();
+    }
+
+
+    /** 停掉搜索框光标闪烁并放开旧框引用，面板关闭/退出搜索/重画换框时调用，防定时器泄漏。 */
+    private void stopClipboardSearchCursorBlink() {
+        if (clipboardSearchBox != null) {
+            clipboardSearchBox.removeCallbacks(clipboardSearchCursorBlink);
+            clipboardSearchBox = null;
+        }
+    }
+
+    /**
+     * 搜索框文字：放大镜 + 已输入关键字 + 闪烁光标（强调色竖线，灭时透明占位不跳动），
+     * 有关键字时后面跟命中条数。空查询不写占位文字，只剩放大镜和待输入光标（百度假编辑器式）。
+     */
+    private CharSequence clipboardSearchBoxText() {
+        String prefix = "⌕ ";
+        String suffix = clipboardSearchQuery.isEmpty() ? ""
+            : " · " + (clipboardSearchCount == null ? 0 : clipboardSearchCount) + " 条";
+        android.text.SpannableString text = new android.text.SpannableString(
+            prefix + clipboardSearchQuery + "▏" + suffix);
+        int cursor = prefix.length() + clipboardSearchQuery.length();
+        text.setSpan(new android.text.style.ForegroundColorSpan(clipboardSearchCursorOn
+                ? Color.parseColor(s.skin.accent()) : Color.TRANSPARENT),
+            cursor, cursor + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!suffix.isEmpty()) {
+            text.setSpan(new android.text.style.ForegroundColorSpan(
+                    ImeStyler.fade(s.skin.keyForeground(), .55)),
+                cursor + 1, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return text;
     }
 
     /**
@@ -2173,12 +2220,15 @@ final class ImePanels {
                 ? CloudClipboardPanelPolicy.cloudCount(s.cloudClipboardStatus, s.cloudClipboardItems.size())
                 : items == null ? null : items.size();
             if (clipboardSearchActive) {
-                // 百度式搜索框：顶行整段变成一个输入框，左边放大镜、占位文字或已输入的关键字
-                // 加光标，右边「取消」在下面单独加。框里只显示查询串，打字仍走键盘上屏改道。
+                // 百度式搜索框：顶行整段变成一个输入框，左边放大镜、已输入的关键字加闪烁
+                // 光标（空查询只有光标、无占位文字），右边「取消」在下面单独加。
+                // 框里只显示查询串，打字仍走键盘上屏改道。
                 boolean emptyQuery = clipboardSearchQuery.isEmpty();
-                TextView searchBox = ViewPolicy.textLabel(s, emptyQuery
-                    ? "⌕ 输入关键字搜索本机历史"
-                    : "⌕ " + clipboardSearchQuery + "▏ · " + (count == null ? 0 : count) + " 条", 13);
+                stopClipboardSearchCursorBlink();
+                clipboardSearchCount = count;
+                TextView searchBox = ViewPolicy.textLabel(s, clipboardSearchBoxText(), 13);
+                clipboardSearchBox = searchBox;
+                searchBox.postDelayed(clipboardSearchCursorBlink, 530);
                 KeyboardTypographyPolicy.setKeyTextSize(searchBox, 13);
                 ViewPolicy.setMaxLinesEllipsized(searchBox, 1);
                 ViewPolicy.setCenteredVertically(searchBox);
