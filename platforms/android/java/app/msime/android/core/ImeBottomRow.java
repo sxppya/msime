@@ -133,8 +133,8 @@ final class ImeBottomRow {
     }
 
     /**
-     * 回车键手势（判定见 {@link ReturnKeyGesturePolicy}）：上滑打开剪贴板面板，左滑打开常用语面板，
-     * 长距离上滑保留原有的本机/访客剪贴板切换；滑动中气泡显示将要打开的面板，滑回取消时画淡。
+     * 回车键手势（判定见 {@link ReturnKeyGesturePolicy}）：上滑打开本机历史剪贴板面板（不分长短），
+     * 左滑打开常用语面板；滑动中气泡显示将要打开的面板，滑回取消时画淡。
      * 点按（换行/确认/发送等动态动作）与长按（换行/上屏译文）不变：没触发手势的按压松手仍是点按，
      * 按满长按时限先触发长按、之后滑动不再起手势。剪贴板搜索激活时手势整体不触发，
      * 回车保持展开结果列表的搜索键。
@@ -176,9 +176,7 @@ final class ImeBottomRow {
                     }
                     if (gesturesEnabled[0] && !longClicked[0]
                             && gesture.move(DimensionPolicy.fromPixels(s, dx),
-                                DimensionPolicy.fromPixels(s, dy),
-                                DimensionPolicy.fromPixels(s, button.getWidth()),
-                                DimensionPolicy.fromPixels(s, button.getHeight())))
+                                DimensionPolicy.fromPixels(s, dy)))
                         showReturnGesturePreview(button, gesture);
                     return true;
                 }
@@ -190,15 +188,9 @@ final class ImeBottomRow {
                     if (longClicked[0]) return true;
                     ReturnKeyGesturePolicy.Action action = gesturesEnabled[0]
                         ? gesture.action() : ReturnKeyGesturePolicy.Action.NONE;
-                    if (action == ReturnKeyGesturePolicy.Action.CLIPBOARD_MODE
-                            && !validClipboardModeSwipe(button, start, event))
-                        // 气泡按 dp 近似判定，长距离上滑松手前再按原像素规则核对；
-                        // 不成立时退回上滑打开剪贴板，不再像以前那样当成点按。
-                        action = ReturnKeyGesturePolicy.Action.CLIPBOARD;
                     switch (action) {
                         case CLIPBOARD -> openReturnGesturePanel(button, true);
                         case PHRASES -> openReturnGesturePanel(button, false);
-                        case CLIPBOARD_MODE -> s.toggleClipboardMode(button);
                         case NONE -> {
                             if (!gesture.disarmed()) button.performClick();
                         }
@@ -217,24 +209,12 @@ final class ImeBottomRow {
         });
     }
 
-    /** 长距离上滑是否仍满足原有的本机/访客切换规则（像素坐标，终点可越过键盘上沿）。 */
-    private boolean validClipboardModeSwipe(KeyboardIconKey button, float[] start, MotionEvent event) {
-        int[] location = new int[2];
-        if (s.keyboardRoot != null) s.keyboardRoot.getLocationOnScreen(location);
-        return ClipboardModePolicy.isValidSwipe(start[0] - location[0], start[1] - location[1],
-            event.getRawX() - location[0], event.getRawY() - location[1],
-            button.getWidth(), button.getHeight(),
-            s.keyboardRoot == null ? 0 : s.keyboardRoot.getHeight());
-    }
-
-    /** 回车滑动的气泡：显示将要打开的面板（或将要切换到的剪贴板模式），滑回取消时画淡。 */
+    /** 回车滑动的气泡：显示将要打开的面板，滑回取消时画淡。 */
     private void showReturnGesturePreview(KeyboardIconKey button,
             ReturnKeyGesturePolicy.Gesture gesture) {
         String label = switch (gesture.previewAction()) {
             case CLIPBOARD -> "剪贴板";
             case PHRASES -> "常用语";
-            case CLIPBOARD_MODE -> s.clipboardMode == ClipboardModePolicy.Mode.VISITOR
-                ? "本机剪贴板" : "访客剪贴板";
             case NONE -> null;
         };
         s.imeLetterRows.showSwipePreview(button, label, gesture.disarmed());
@@ -249,6 +229,9 @@ final class ImeBottomRow {
         s.imeKeyFeedback.playFeedback(button);
         s.countKey(button);
         s.closeToolbarPanels();
+        // 上滑只进本机历史：当前在访客模式就先切回本机再打开。
+        if (clipboard && s.clipboardMode == ClipboardModePolicy.Mode.VISITOR)
+            s.toggleClipboardMode(null);
         if (clipboard) s.imePanels.showClipboardHistory();
         else s.imePanels.showCommonPhrases();
         s.render();

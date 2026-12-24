@@ -1,8 +1,7 @@
 package app.msime.android;
 
 /**
- * 回车键一次按压的滑动判定：上滑打开剪贴板面板，左滑打开常用语面板，长距离上滑保留原有的
- * 本机/访客剪贴板切换（{@link ClipboardModePolicy#isValidSwipe}，松手时由调用方再按像素核对一遍）。
+ * 回车键一次按压的滑动判定：上滑打开本机历史剪贴板面板（不分长短），左滑打开常用语面板。
  *
  * <p>阈值与字母键手势同一量级：沿方向位移严格超过 {@link SwipeHintPolicy#THRESHOLD_DP}
  * （「滑动距离」出厂值 14 dp）且该方向位移大于另一轴才触发。触发后滑回阈值一半以内取消
@@ -15,30 +14,19 @@ public final class ReturnKeyGesturePolicy {
     public enum Action {
         /** 没触发手势：普通点按（或已滑回取消，见 {@link Gesture#disarmed}）。 */
         NONE,
-        /** 上滑：打开剪贴板面板。 */
+        /** 上滑：打开本机历史剪贴板面板。 */
         CLIPBOARD,
         /** 左滑：打开常用语面板。 */
-        PHRASES,
-        /** 长距离上滑：切换本机/访客剪贴板（原有手势）。 */
-        CLIPBOARD_MODE
+        PHRASES
     }
 
     private ReturnKeyGesturePolicy() {}
 
-    /**
-     * 按当前位移判定动作（dp，向右/向下为正）。长距离上滑的门槛与
-     * {@link ClipboardModePolicy#isValidSwipe} 一致：上滑距离至少一个键高、至多三个键高，
-     * 横移不超过一个键宽；这里只用于滑动中的气泡提示，松手执行前调用方再按像素原样核对。
-     */
-    public static Action classify(float dxDp, float dyDp, float keyWidthDp, float keyHeightDp) {
+    /** 按当前位移判定动作（dp，向右/向下为正）。 */
+    public static Action classify(float dxDp, float dyDp) {
         float up = -dyDp;
         float left = -dxDp;
-        if (up > SwipeHintPolicy.THRESHOLD_DP && up > Math.abs(dxDp)) {
-            if (keyHeightDp > 0 && up >= keyHeightDp && up <= keyHeightDp * 3f
-                    && Math.abs(dxDp) <= keyWidthDp)
-                return Action.CLIPBOARD_MODE;
-            return Action.CLIPBOARD;
-        }
+        if (up > SwipeHintPolicy.THRESHOLD_DP && up > Math.abs(dxDp)) return Action.CLIPBOARD;
         if (left > SwipeHintPolicy.THRESHOLD_DP && left > Math.abs(dyDp)) return Action.PHRASES;
         return Action.NONE;
     }
@@ -60,10 +48,10 @@ public final class ReturnKeyGesturePolicy {
          *
          * @return 动作或取消状态是否变化（调用方据此刷新气泡）
          */
-        public boolean move(float dxDp, float dyDp, float keyWidthDp, float keyHeightDp) {
+        public boolean move(float dxDp, float dyDp) {
             Action before = action;
             boolean beforeDisarmed = disarmed;
-            Action next = classify(dxDp, dyDp, keyWidthDp, keyHeightDp);
+            Action next = classify(dxDp, dyDp);
             if (next != Action.NONE) {
                 action = next;
                 disarmed = false;
