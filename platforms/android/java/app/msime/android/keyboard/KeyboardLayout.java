@@ -87,10 +87,10 @@ public final class KeyboardLayout {
     }
 
     /**
-     * 同上，两条来源分开算：共享偏好 `touch_number_row` 照上面的范围画（含 14 键和 18 键）；密码框和终端里的自动数字行（{@link AutomaticNumberRow}）保持它原来的范围，只画在标准 26 键一族和韩文两套式上，14/18 键在这些编辑框里不多出一行。
+     * 同上，两条来源分开算：共享偏好 `touch_number_row` 照上面的范围画（含 14 键和 18 键）；终端里的自动数字行（{@link AutomaticNumberRow}）保持它原来的范围，只画在标准 26 键一族和韩文两套式上，14/18 键在终端里不多出一行。
      *
      * @param preference 共享偏好 `touch_number_row`
-     * @param automatic 密码框或具名终端触发的自动数字行
+     * @param automatic 具名终端触发的自动数字行
      */
     public static boolean drawsNumberRow(boolean preference, boolean automatic, Layer layer, int touchLayout,
             int windowHeightDp) {

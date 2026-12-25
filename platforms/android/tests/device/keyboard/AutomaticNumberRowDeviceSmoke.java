@@ -10,10 +10,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.json.JSONObject;
 
-/** 用真实密码框验收自动数字行、同一应用内跨输入框保留及系统输入法切换复位；换应用和关开关的复位只由 JVM 冒烟 AutomaticNumberRowSmoke 覆盖。 */
+/** 用真实密码框验收密码框不触发自动数字行（用户定制）、点回普通框也不留、系统输入法切换后仍不出现；终端触发与复位只由 JVM 冒烟 AutomaticNumberRowSmoke 覆盖（测试应用不是具名终端）。 */
 public class AutomaticNumberRowDeviceSmoke extends DeviceSmoke {
     @Override protected String successDescription() {
-        return "password number row activates, retains across editors and resets after IME switching without changing preferences";
+        return "password editor shows no automatic number row, ordinary editor stays without one after IME switching, preferences unchanged";
     }
 
     /** 本机旧的「数字行」键：键盘建会话前会把它迁进共享偏好，测试开始前从本地设置里拿掉，免得上一次留下的值把手动数字行打开。 */
@@ -50,41 +50,28 @@ public class AutomaticNumberRowDeviceSmoke extends DeviceSmoke {
             awaitStableBounds(key("q"));
             assertNoNumberRow();
 
-            stage = "password activates a number row above letters";
+            stage = "password shows no automatic number row";
             tap(field("msime-test-password"));
-            AccessibilityNodeInfo one = awaitStableBounds(key("1"));
-            android.graphics.Rect digit = new android.graphics.Rect();
-            android.graphics.Rect letter = new android.graphics.Rect();
-            one.getBoundsInScreen(digit);
-            awaitStableBounds(key("q")).getBoundsInScreen(letter);
-            if (digit.bottom > letter.top) throw new AssertionError("Digit is not above letter row");
-            tap(key("5"));
-            // 密码辅助功能节点可能只暴露掩码：检查实际字数，不读取或输出内容。
-            await(field("msime-test-password").and(node -> node.getText() != null && node.getText().length() == 1));
-
-            stage = "ordinary editor retains automatic row";
-            tap(field("msime-test-plain"));
-            awaitStableBounds(key("1"));
+            awaitStableBounds(key("q"));
             SystemClock.sleep(1000);
-            tap(key("5"));
-            await(field("msime-test-plain").and(node -> equalsText("5", node.getText())));
+            assertNoNumberRow();
 
-            stage = "switch away and back clears automatic row";
+            stage = "ordinary editor after password stays without a number row";
+            tap(field("msime-test-plain"));
+            awaitStableBounds(key("q"));
+            SystemClock.sleep(1000);
+            assertNoNumberRow();
+
+            stage = "switch away and back in a password still shows no number row";
+            tap(field("msime-test-password"));
+            awaitStableBounds(key("q"));
             shellDiscard("ime set " + otherIme);
             awaitSelectedIme(otherIme);
             shellDiscard("ime set app.msime.android/.MSIMEInputService");
             awaitSelectedIme("app.msime.android/.MSIMEInputService");
             awaitStableBounds(key("q"));
+            SystemClock.sleep(1000);
             assertNoNumberRow();
-
-            stage = "switch back in a password reactivates automatic row";
-            tap(field("msime-test-password"));
-            awaitStableBounds(key("1"));
-            shellDiscard("ime set " + otherIme);
-            awaitSelectedIme(otherIme);
-            shellDiscard("ime set app.msime.android/.MSIMEInputService");
-            awaitSelectedIme("app.msime.android/.MSIMEInputService");
-            awaitStableBounds(key("1"));
             if (new JSONObject(new String(Files.readAllBytes(preferences.toPath()), StandardCharsets.UTF_8))
                     .getJSONObject("preferences").optBoolean("touch_number_row", false))
                 throw new AssertionError("Automatic mode modified the saved preference");
@@ -102,7 +89,7 @@ public class AutomaticNumberRowDeviceSmoke extends DeviceSmoke {
         for (AccessibilityWindowInfo window : automation.getWindows()) {
             if (window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD
                     && find(window.getRoot(), key("1")) != null)
-                throw new AssertionError("Automatic number row did not reset");
+                throw new AssertionError("Automatic number row appeared without a terminal trigger");
         }
     }
 

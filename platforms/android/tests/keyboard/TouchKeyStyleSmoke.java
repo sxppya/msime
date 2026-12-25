@@ -338,7 +338,7 @@ public final class TouchKeyStyleSmoke {
         for (String digit : KeyboardLayout.NUMBER_ROW)
             check(KeyPressIds.forCharacter(digit.charAt(0)).equals("Digit" + digit) && KeyPressIds.isKnown("Digit" + digit),
                 "number row keys count as Digit" + digit);
-        // 密码框和终端的自动数字行保持原来的范围（26 键一族与韩文），14/18 键只有用户打开共享偏好时才画。
+        // 终端的自动数字行保持原来的范围（26 键一族与韩文），14/18 键只有用户打开共享偏好时才画。
         for (int layout : new int[] {KeyboardLayout.STANDARD_TOUCH_LAYOUT, KeyboardLayout.KOREAN_LAYOUT}) {
             check(KeyboardLayout.drawsNumberRow(false, true, KeyboardLayout.Layer.LETTERS, layout, portrait),
                 "automatic number row on " + layout);

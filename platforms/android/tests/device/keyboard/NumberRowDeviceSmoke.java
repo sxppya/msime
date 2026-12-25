@@ -21,7 +21,7 @@ public final class NumberRowDeviceSmoke extends AutomaticNumberRowDeviceSmoke {
     private static final String NUMBER_ROW_SETTING = "touch_number_row";
 
     @Override protected String successDescription() {
-        return "automatic context activation and IME reset, number row above the letters, idle digit commit, declined digit after the composition, five-row number/symbol pages and no extra row when disabled or in a landscape phone window";
+        return "password editor without an automatic number row, manual number row above the letters, idle digit commit, declined digit after the composition, five-row number/symbol pages and no extra row when disabled or in a landscape phone window";
     }
 
     @Override protected void runChecks() throws Exception {

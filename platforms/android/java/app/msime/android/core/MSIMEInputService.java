@@ -1037,7 +1037,7 @@ public final class MSIMEInputService extends InputMethodService {
             catch (SecurityException unavailable) { selected = null; }
             EditorInfo info = getCurrentInputEditorInfo();
             if (selected != null && selected.startsWith(getPackageName() + "/") && isInputViewShown() && info != null)
-                automaticNumberRow.enterEditor(info.inputType, info.packageName);
+                automaticNumberRow.enterEditor(info.packageName);
             if (keyboardRoot != null) render();
         }
     };
@@ -1949,7 +1949,7 @@ public final class MSIMEInputService extends InputMethodService {
         editorDelete.abandon();
         cancelPendingCompositionMarkerLoss();
         super.onStartInput(info, restarting);
-        if (info != null) automaticNumberRow.enterEditor(info.inputType, info.packageName);
+        if (info != null) automaticNumberRow.enterEditor(info.packageName);
         if (inlineAutofill != null) inlineAutofill.startInput();
         cancelInputViewRefresh();
         InputConnection nextConnection = getCurrentInputConnection();
@@ -2318,7 +2318,7 @@ public final class MSIMEInputService extends InputMethodService {
         refreshLocalSettings();
         imePanels.autoCloudClipboard.active(true);
         imeKeyFeedback.prepare();
-        if (info != null) automaticNumberRow.enterEditor(info.inputType, info.packageName);
+        if (info != null) automaticNumberRow.enterEditor(info.packageName);
         if (inlineAutofill != null) inlineAutofill.showInput();
         Telemetry.inputViewShown(this);
         Telemetry.resumeConsentWatch(this);
@@ -6111,7 +6111,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (splitKeyboardPhoneLandscape && imeLetterRows.splitStale()) column.post(this::render);
     }
 
-    /** 现在字母上方要不要画数字行（#6022）：在字母层、窗口够高，共享偏好打开时画在 26 键一族、韩文、14 键和 18 键上，密码框和终端的自动数字行只画在 26 键一族和韩文上（{@link KeyboardLayout#drawsNumberRow(boolean, boolean, KeyboardLayout.Layer, int, int)}）。 */
+    /** 现在字母上方要不要画数字行（#6022）：在字母层、窗口够高，共享偏好打开时画在 26 键一族、韩文、14 键和 18 键上，终端的自动数字行只画在 26 键一族和韩文上（{@link KeyboardLayout#drawsNumberRow(boolean, boolean, KeyboardLayout.Layer, int, int)}）。 */
     boolean numberRowDrawn() {
         return KeyboardLayout.drawsNumberRow(numberRowEnabled, automaticNumberRow.active(), keyboardLayer,
             displayedTouchLayout(view), getResources().getConfiguration().screenHeightDp);
