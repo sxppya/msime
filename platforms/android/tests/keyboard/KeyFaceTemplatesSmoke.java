@@ -52,7 +52,8 @@ public final class KeyFaceTemplatesSmoke {
                 template.name() + " 矮键不应小于 12 sp");
             check(template.anchor() == BaselineAnchor.CAP, template.name() + " 字母应按大写字母高居中");
             check(template.strategies().equals(twentySix
-                    ? List.of(KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN)
+                    ? List.of(KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN,
+                        KeyFaceTemplate.Strategy.STACKED)
                     : List.of(KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN,
                         KeyFaceTemplate.Strategy.SIDE_BY_SIDE, KeyFaceTemplate.Strategy.STACKED)),
                 template.name() + " 退让顺序变了");
@@ -88,6 +89,33 @@ public final class KeyFaceTemplatesSmoke {
                 check(narrow.topRight() != null && narrow.bottom() != null,
                     "默认键格上右上角标和底部小字都应照常画：" + narrow);
         }
+        // 系统字体放大到键盘封顶 1.15、键高 91% 时，底部小字常驻占用把字母上移，居中加缩小 15% 隔不开角标；这时上下分区兜底，角标照画、字母仍水平居中，不能整组隐藏角标（开关开着却不显示）。
+        KeyFaceMeasurer realFont = new KeyFaceMeasurer() {
+            @Override public float advance(KeyFaceSlot slot, String text, float sizePx) {
+                float width = 0;
+                for (char c : text.toCharArray())
+                    width += (c == 'W' ? 0.944f : c == '@' ? 0.975f : c > 127 ? 1f : 0.6f) * sizePx;
+                return width;
+            }
+            @Override public Ink ink(KeyFaceSlot slot, String text, float sizePx) {
+                float below = text.contains("Q") || text.contains(")") ? 0.21f * sizePx
+                    : text.chars().anyMatch(c -> c > 127) ? 0.12f * sizePx : 0;
+                float top = text.chars().anyMatch(c -> c > 127) ? -0.88f * sizePx : -0.73f * sizePx;
+                return new Ink(0.03f * sizePx, top, advance(slot, text, sizePx) - 0.03f * sizePx, below);
+            }
+            @Override public float ascent(KeyFaceSlot slot, float sizePx) { return -0.92f * sizePx; }
+        };
+        Map<KeyFaceSlot, List<String>> realTexts = new EnumMap<>(KeyFaceSlot.class);
+        realTexts.put(KeyFaceSlot.MAIN, List.of("A", "Q", "W", "M"));
+        realTexts.put(KeyFaceSlot.TOP_RIGHT, List.of("1", "!", "@", ")"));
+        realTexts.put(KeyFaceSlot.BOTTOM, List.of("全选", "粘贴"));
+        Map<KeyFaceSlot, KeyFaceSolver.Cell> largeFontCells = new EnumMap<>(KeyFaceSlot.class);
+        for (KeyFaceSlot slot : KeyFaceSlot.values()) largeFontCells.put(slot, new KeyFaceSolver.Cell(36, 47));
+        KeyFaceParams largeFont = KeyFaceSolver.solve(KeyFaceTemplates.LETTERS,
+            new KeyFaceDomain(realTexts).measure(realFont, 0, BaselineAnchor.CAP),
+            new KeyFaceEnvironment(1, 1.15f), largeFontCells);
+        check(largeFont.topRight() != null && largeFont.bottom() != null && largeFont.main().shiftXPx() == 0,
+            "大字体矮键上右上角标和底部小字都应照常画、字母水平居中：" + largeFont);
         check(KeyFaceTemplates.GRID_LETTERS.pairGapEm() == FourteenKeyLayout.TWO_LETTER_SPACING_EM,
             "14/18 键双字母的间距应与键面字距相同");
 

@@ -98,10 +98,11 @@ public final class KeyFaceTemplates {
     private static final float LETTER_MAX_SHRINK = 0.15f;
 
     /**
-     * 26 键字母键的退让：只保持居中、最多缩小 15%，绝不左右移位或上下分区——字母必须水平居中，底部小字才能落在字母正下方。角标已收小并贴右上（{@link #LETTER_CORNER}），正常键高上居中即可隔开；极矮或极窄时缩小仍隔不开才由求解器隐藏角标，字母不偏。
+     * 26 键字母键的退让：先保持居中、最多缩小 15%，仍隔不开就上下分区（字母排到角标下方），绝不左右移位——字母必须水平居中，底部小字才能落在字母正下方。底部小字常驻占用把字母上移，系统字体放大（键盘字体缩放封顶 1.15）时居中加缩小隔不开角标，只剩隐藏角标会让整组角标在开关开着时也不画；上下分区只把字母竖直下移，水平仍居中。
      */
     private static final List<KeyFaceTemplate.Strategy> TWENTY_SIX_LETTER_STRATEGIES = List.of(
-        KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN);
+        KeyFaceTemplate.Strategy.CENTERED, KeyFaceTemplate.Strategy.SHRINK_MAIN,
+        KeyFaceTemplate.Strategy.STACKED);
 
     /** 26 键（和同一套字母行的其他语言）的字母键：主标签水平居中、角标在右上方、底部小字（下滑快捷或双拼提示）在字母正下方居中；与角标的间距 0.5 dp。 */
     public static final KeyFaceTemplate LETTERS = new KeyFaceTemplate("letters", twentySixLetterSlots(),
