@@ -421,16 +421,11 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
         check(commits.size() == 1 && commits.get(0).matches("[9９]"), "越过本页的数字没有照常输入：" + commits);
         check(!((JSONObject) field(type, "view").get(service)).optBoolean("prediction", false), "照常输入的数字留下联想");
 
-        stage = "prediction keeps letter long-press and swipe";
+        // 26 键组字中不拦手势（百度逻辑）：上滑字符、长按和下滑快捷照常触发，不再有候选态点按退化。
+        stage = "composing keeps letter long-press and swipe";
         ((android.view.View) field(type, "candidateViewport").get(service)).setVisibility(android.view.View.VISIBLE);
-        Object letterRows = field(type, "imeLetterRows").get(service);
-        Method tapsOnly = letterRows.getClass().getDeclaredMethod("candidateTapsOnly"); tapsOnly.setAccessible(true);
-        suggestions = prediction(nativeType, session);
-        field(type, "view").set(service, suggestions);
-        check(!(Boolean) tapsOnly.invoke(letterRows), "联想时字母键长按和滑动退化成点按");
         Method character = nativeType.getMethod("character", long.class, int.class, boolean.class);
         field(type, "view").set(service, value(character.invoke(null, session, (int) 'c', false)).getJSONObject("view"));
-        check((Boolean) tapsOnly.invoke(letterRows), "组字时字母键长按和滑动没有按点按处理");
         nativeType.getMethod("command", long.class, int.class).invoke(null, session, 3);
 
         stage = "corner character during prediction types it and clears prediction";

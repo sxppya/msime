@@ -36,12 +36,6 @@ public final class SwipeHintPolicySmoke {
                     "关闭滑动仍输入字母：" + entry[0]);
             }
         }
-        check(SwipeHintPolicy.tapsOnly(true, false),
-            "composing candidates turn long-press and swipes into taps");
-        check(!SwipeHintPolicy.tapsOnly(true, true),
-            "post-commit prediction keeps long-press and swipes as when idle");
-        check(!SwipeHintPolicy.tapsOnly(false, false), "idle keyboard keeps long-press and swipes");
-        check(!SwipeHintPolicy.tapsOnly(false, true), "a hidden prediction bar keeps long-press and swipes");
         System.out.println("Android swipe hint: >14 dp default threshold, adjustable distance and hint output passed");
     }
 

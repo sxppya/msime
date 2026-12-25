@@ -263,16 +263,10 @@ final class ImeLetterRows {
         hideKeyPreview(key);
     }
 
-    /** 这次触摸的长按和反方向滑动是否按普通点按处理，见 {@link SwipeHintPolicy#tapsOnly}：组字中候选栏可见时是，上屏后联想时不是。沿符号方向的滑动（上滑字符）组字中照常触发。 */
-    private boolean candidateTapsOnly() {
-        return SwipeHintPolicy.tapsOnly(!s.dedicatedEnglish && !s.letterCaseSchemeActive()
-            && ViewPolicy.isVisible(s.candidateViewport), s.view != null && s.view.optBoolean("prediction", false));
-    }
-
     /**
      * 26 键字母键的手势，判定与 14/18 键共用 {@link GridKeyGesturePolicy}（#11822）：沿「滑动输入符号」的方向纵滑过「滑动距离」、且纵向位移大于横向时松手输入角标，滑回「滑动距离」的一半以内取消、松手什么都不输入（{@link SymbolSwipe}），再滑出去又输入角标，气泡跟着显示符号或把它画淡；中文反方向同样的纵滑打开选项并可继续拖选，英文和按大小写写字的方案反方向只是一次点按。长按英文键提供大小写、上下标和声调，中文键提供小写、大写与角标，按大小写写字的方案长按直接输入角标；长按不受滑动开关影响。关闭开关停用两种滑动。没触发手势时交给按钮点击；纵移超过 14 dp 却没触发手势（关闭滑动、没滑到「滑动距离」或英文反方向）时，即使位移让按钮取消了点击，松手仍补一次点按。按压按「按键弹出」显示气泡。
      *
-     * <p>候选栏可见（组字中，不含上屏后联想，见 {@link SwipeHintPolicy#tapsOnly}）时长按和反方向滑动等价于一次点按，按压中途出现候选栏也一样；沿符号方向的滑动（百度布局即上滑字符）组字中照常触发，松手先按原始拼音上屏再接字符（如打邮箱时 `shhgg` 上滑 S 出 `shhgg@`），中文标点转写的那几个提示仍走 Engine 标点路由。只跟按下的那根手指：键距外落下的第二根手指会被框架并进这个键，不能因此取消这次按键。
+     * <p>组字中不拦手势，照百度输入法的逻辑：上滑字符、长按选项、Z–M 下滑快捷组字中照常触发，不看候选栏。松手先按原始拼音上屏再接字符（如打邮箱时 `shhgg` 上滑 S 出 `shhgg@`），中文标点转写的那几个提示仍走 Engine 标点路由；百度布局长按打开选项前先按原始拼音结束组字（百度的 SubList 路径），选中的字符随后上屏，关掉选项不选则原始拼音留屏。百度布局下滑非快捷键是字母本身（默认皮肤 `DOWN` 码即字母），不打开选项。只跟按下的那根手指：键距外落下的第二根手指会被框架并进这个键，不能因此取消这次按键。
      *
      * <p>中文标点生效时（{@link MSIMEInputService#sendsChinesePunctuation}），Engine 会转写的那几个提示（( ) " ? !，见 {@link LetterHintTable#routesThroughEngine}）气泡显示中文键面，松手交给 {@link MSIMEInputService#punctuation}：组字中先按首选结束再接中文标点，智能标点、成对补全和引号交替都照常生效（#7069）。这里不走 `type()`，一次性 Shift 不会被一个标点用掉，与按字面上屏的其他提示一致。中文标点状态在手势触发时读，不在建键时记下，切换中文标点不必为此重建键行。
      *
@@ -291,17 +285,16 @@ final class ImeLetterRows {
         Runnable hold = () -> {
             GridKeyGesturePolicy.Gesture current = gesture[0];
             if (current.consumed() || !key.isPressed()) return;
-            // 组字中候选栏出现时，长按也交给普通按键点击，避免误打开字母选项；上屏后联想不算组字。
-            if (candidateTapsOnly()) {
-                current.composing();
-                return;
-            }
-            // 长按不看「按键弹出」：这是手势已触发的唯一提示。
+            // 长按不看「按键弹出」：这是手势已触发的唯一提示。组字中照常打开选项（百度逻辑），
+            // 百度布局打开前先按原始拼音结束组字，选中的字符随后上屏。
             if (s.dedicatedEnglish || !s.letterCaseSchemeActive()) {
                 if (!current.hold()) return;
                 hideKeyPreview(key);
                 if (s.dedicatedEnglish) s.imeLayoutRows.showEnglishLetterOptions(key, input);
-                else s.imeLayoutRows.showLetterOptions(key, input);
+                else {
+                    if (baiduLayoutActive() && s.hasEngineComposition()) s.command(2);
+                    s.imeLayoutRows.showLetterOptions(key, input);
+                }
             } else if (current.holdSymbol()) {
                 showKeyPreview(key, letterHintFace(input));
             }
@@ -314,16 +307,18 @@ final class ImeLetterRows {
                     boolean chinese = !s.dedicatedEnglish && !s.letterCaseSchemeActive();
                     boolean baidu = baiduLayoutActive();
                     boolean shortcut = baidu && BaiduSwipeShortcuts.action(input) != null;
+                    // 百度布局下滑非快捷键是字母本身，不打开选项；其余中文方案反方向打开选项。
                     current = new GridKeyGesturePolicy.Gesture(null, hint != null,
-                        chinese && hint != null && !shortcut, shortcut);
+                        chinese && hint != null && !shortcut && !baidu, shortcut);
                     gesture[0] = current;
                     // 百度布局固定上滑出字、下滑快捷，不跟「滑动方向」设置走；开关仍可关掉两种滑动。
                     String direction = !touchPreference(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS) ? null
                         : baidu ? SwipeHintPolicy.UP
                         : s.localSettings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION);
+                    // 组字中不拦手势（百度逻辑）：composing 恒传 false。
                     current.start(event.getPointerId(0), DimensionPolicy.fromPixels(s, event.getX()),
                         DimensionPolicy.fromPixels(s, event.getY()), direction,
-                        s.localSettings.integer(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE), candidateTapsOnly());
+                        s.localSettings.integer(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE), false);
                     s.imeLayoutRows.dismissNineKeyHoldOptions();
                     // 气泡读按下这一刻的键面：大小写变化是就地改键面（refreshLetterCase），建键时的键面可能已经过时。
                     if (touchPreference(AndroidLocalSettings.KEY_POPUP)) showKeyPreview(key, key.getText().toString());
@@ -338,23 +333,19 @@ final class ImeLetterRows {
                         s.imeLayoutRows.moveLetterOptions(key, event);
                         return true;
                     }
-                    if (candidateTapsOnly()) current.composing();
-                    // 报的总是按下的那根手指、一根手指：见方法说明。组字中只放开沿符号方向的滑动
-                    // （百度布局即上滑字符）：松手经 commitLetterHint 先按原始拼音上屏再接字符；
-                    // 长按和反方向滑动仍按点按处理。
+                    // 报的总是按下的那根手指、一根手指：见方法说明。
                     if (current.move(event.getPointerId(0), 1, DimensionPolicy.fromPixels(s, event.getX()),
-                            DimensionPolicy.fromPixels(s, event.getY()), true))
+                            DimensionPolicy.fromPixels(s, event.getY())))
                         letterGestureChanged(key, input, current, hold);
                     return current.consumed();
                 }
                 case MotionEvent.ACTION_UP -> {
                     key.removeCallbacks(hold);
                     hideKeyPreview(key);
-                    if (candidateTapsOnly()) current.composing();
                     GridKeyGesturePolicy.Mode mode = current.mode();
                     if (mode == GridKeyGesturePolicy.Mode.PENDING) {
                         if (!current.forcesTap()) return false;
-                        // 候选态的长按或滑动、关掉滑动或没滑到「滑动距离」的纵移都等价于一次普通点按，即使位移让 Button 自己取消了点击。
+                        // 关掉滑动或没滑到「滑动距离」的纵移等价于一次普通点按，即使位移让 Button 自己取消了点击。
                         // 抬起时离键太远、Button 自己不会点击，这里补的那次点击不带按下点。
                         if (!TouchPointPolicy.releasedOnKey(event.getX(), event.getY(), key.getWidth(),
                                 key.getHeight(), ViewConfiguration.get(s).getScaledTouchSlop()))
