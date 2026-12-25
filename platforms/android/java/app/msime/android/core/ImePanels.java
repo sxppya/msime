@@ -1805,9 +1805,12 @@ final class ImePanels {
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheSnapshot;
     private String clipboardSearchCacheQuery;
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheItems;
-    /** 搜索时列表区（含顶行）的高度；进入时按键盘高度封顶，横屏不把按键挤没。 */
-    private static final int CLIPBOARD_SEARCH_HEIGHT_DP = 208;
-    private static final int CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 360;
+    /** 面板顶行高度；搜索框占满顶行，搜索时顶行加高一倍（32→64dp），框内文字垂直居中。 */
+    private static final int CLIPBOARD_HEADER_HEIGHT_DP = 32;
+    private static final int CLIPBOARD_SEARCH_BOX_HEIGHT_DP = CLIPBOARD_HEADER_HEIGHT_DP * 2;
+    /** 搜索时列表区（含加高后的搜索框行）的高度；比原来各多 32dp，列表区不缩水。进入时按键盘高度封顶，横屏不把按键挤没。 */
+    private static final int CLIPBOARD_SEARCH_HEIGHT_DP = 240;
+    private static final int CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 392;
 
     boolean clipboardSearchActive() {
         return clipboardSearchActive;
@@ -1943,11 +1946,12 @@ final class ImePanels {
                 height = Math.min(height, clipboardSearchExpanded
                     ? keyboardHeight : keyboardHeight * 3 / 5);
                 // 窗口向上长高不能把键盘挤出屏幕：占位区最多占屏幕扣掉键盘和
-                // 上方留给应用的一截（横屏尤其），至少留出搜索框加一行提示。
+                // 上方留给应用的一截（横屏尤其），至少留出加高后的搜索框加一行提示。
                 int screenHeight = s.pixels(
                     s.getResources().getConfiguration().screenHeightDp);
                 int room = screenHeight - keyboardHeight - s.pixels(48);
-                height = Math.min(height, Math.max(s.pixels(64), room));
+                height = Math.min(height, Math.max(
+                    s.pixels(CLIPBOARD_SEARCH_BOX_HEIGHT_DP + 32), room));
             }
         }
         s.clipboardSearchSpacer.setLayoutParams(LayoutPolicy.matchWidthHeightPx(height));
@@ -2141,8 +2145,11 @@ final class ImePanels {
         LayoutPolicy.setHorizontalPaddingDp(s.clipboardHeader, s, 8);
         LayoutPolicy.setSymmetricPaddingDp(s.clipboardPanel, s, 8, 8);
         ViewPolicy.show(s.clipboardHeader);
+        // 搜索时顶行就是加高一倍的搜索框行，列表从它底边开始，不被框盖住。
+        int headerHeightDp = clipboardSearchActive
+            ? CLIPBOARD_SEARCH_BOX_HEIGHT_DP : CLIPBOARD_HEADER_HEIGHT_DP;
         FrameLayout.LayoutParams scrollParams = (FrameLayout.LayoutParams) s.clipboardScroll.getLayoutParams();
-        scrollParams.topMargin = s.pixels(32);
+        scrollParams.topMargin = s.pixels(headerHeightDp);
         s.clipboardScroll.setLayoutParams(scrollParams);
         // 详情、分词、云端、确认清空和多选都不显示浮动「撤销」；画到本机列表常态时再打开。
         clipboardUndoAllowed = false;
@@ -2398,18 +2405,18 @@ final class ImePanels {
         }
         if (confirmingClear) {
             // 确认行不放进横向滚动：HorizontalScrollView 按 UNSPECIFIED 宽度量顶行，带权重的问句会被量成整句宽，窄屏或大字号时整行比键盘宽，「清空」被挤到右侧屏外，要横滑才点得到（#10027、#10030）。直接挂在顶栏下按键盘宽度 EXACTLY 量，问句只分到两个按钮剩下的宽度。
-            s.clipboardHeader.addView(header, LayoutPolicy.matchWidthHeightPx(s.pixels(32)));
+            s.clipboardHeader.addView(header, LayoutPolicy.matchWidthHeightPx(s.pixels(headerHeightDp)));
         } else {
             android.widget.HorizontalScrollView headerScroll = new android.widget.HorizontalScrollView(s);
             headerScroll.setHorizontalScrollBarEnabled(false);
             headerScroll.setFillViewport(true);
             headerScroll.addView(header, LayoutPolicy.scrollMatchWidthWrapParams());
             if (moreSlot == null) {
-                s.clipboardHeader.addView(headerScroll, LayoutPolicy.matchWidthHeightPx(s.pixels(32)));
+                s.clipboardHeader.addView(headerScroll, LayoutPolicy.matchWidthHeightPx(s.pixels(headerHeightDp)));
             } else {
                 // 横向 LinearLayout 先量不带权重的「更多」，滚动区只分到剩下的宽度。
                 moreSlot.addView(headerScroll, 0, LayoutPolicy.weightedMatchParentParams(1));
-                s.clipboardHeader.addView(moreSlot, LayoutPolicy.matchWidthHeightPx(s.pixels(32)));
+                s.clipboardHeader.addView(moreSlot, LayoutPolicy.matchWidthHeightPx(s.pixels(headerHeightDp)));
             }
         }
         updateClipboardUndo();

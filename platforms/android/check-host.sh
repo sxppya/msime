@@ -996,6 +996,14 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
   || ! rg -q 'overlay == clipboardSurface && imePanels\.clipboardSearchActive\(\)' \
     "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
   || ! rg -q 'int keyboardHeight = surfaceHeight - spacerHeight;' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'CLIPBOARD_SEARCH_BOX_HEIGHT_DP = CLIPBOARD_HEADER_HEIGHT_DP \* 2' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'CLIPBOARD_SEARCH_HEIGHT_DP = 240' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 392' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'scrollParams\.topMargin = s\.pixels\(headerHeightDp\);' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java"; then
   echo "Android clipboard search must enter in-panel search directly from the panel header after forgetting the current clip, without device authentication, filtering through ClipboardSearchPolicy, never a query field in the input method or a jump to the app page; while searching, the clipboard layer must stay pinned to the top over the search spacer (alignOverlaysBelowTopRow must not push it below the top row over the letter keys) and its height cap must be based on the keyboard height without the spacer" >&2
   exit 1
