@@ -40,6 +40,11 @@ public final class SpellingEditorPolicySmoke {
         check(SpellingEditorPolicy.reserveEnglishHeader("准备中"), "英文键盘的准备状态不能被隐藏");
         check(SpellingEditorPolicy.reserveHeader(false, InputSchemeTraits.JAPANESE,
             false, true, "", "", false), "日语候选行保持原布局");
+        // 首次弹出、会话视图还没到时按选中方案推断：全拼空闲且拼写在输入框，第一帧就不预留读音行，
+        // 与会话建好后的高度一致；推断成 -1 会先预留、再变矮，键盘上方留一截空白。
+        check(!SpellingEditorPolicy.reserveHeader(true,
+            InputSchemeTraits.fromEngineScheme("quanpin"), false, true, "", "", false),
+            "首次弹出推断出全拼时不预留读音行");
     }
 
     private static void check(boolean actual, String description) {

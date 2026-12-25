@@ -2271,6 +2271,13 @@ public final class MSIMEInputService extends InputMethodService {
             handwritingSkin = surfaceSkin(hint, "handwriting_theme");
             applyCandidateAppearance(hint);
             applyTouchGeometry(hint);
+            // 拼音位置决定空闲时预不预留读音行（顶栏高度）；片段里有这三项，第一帧就按用户的设置画，
+            // 免得偏好读到后顶栏变高或变矮、应用让位对不上留空白或盖住内容。
+            spellingPosition = CandidatePreeditStylePolicy.normalize(
+                InputViewValuePolicy.textOr(hint, "touch_spelling_position", null));
+            spellingEditorEnabled = hint.optBoolean("touch_spelling_editor", true);
+            spellingEditorAboveKeyboard =
+                hint.optBoolean("touch_spelling_editor_above_keyboard", false);
             ImeCandidateDisplayPreferences.restoreHint(this, hint);
         }
         Telemetry.beginInputSession(this);
@@ -10094,20 +10101,14 @@ public final class MSIMEInputService extends InputMethodService {
         return ChineseOutputPolicy.switchFollowsCantonese(dedicatedEnglish, toolbarScheme());
     }
 
-    /** 工具栏和功能面板按哪个方案决定简繁开关：有视图时读视图，会话还没给视图时按选中的键盘方案推断。 */
+    /**
+     * 工具栏和功能面板按哪个方案决定简繁开关：有视图时读视图，会话还没给视图时按选中的键盘方案推断。
+     * 全拼、双拼、五笔也要推断出真实方案号：报 -1 时 {@link SpellingEditorPolicy#reserveHeader} 会把它们当非拼写方案，
+     * 首次弹出先预留一截读音行，会话建好后顶栏变矮，应用已按第一次的高度让位，键盘上方留一截空白。
+     */
     int toolbarScheme() {
         return view == null
-            ? ((selectedScheme == KeyboardScheme.JAPANESE
-                || selectedScheme == KeyboardScheme.JAPANESE_NINE_KEY) ? 3
-                : selectedScheme == KeyboardScheme.KOREAN ? KoreanInputPolicy.KOREAN_SCHEME
-                : selectedScheme == KeyboardScheme.CANTONESE
-                    || selectedScheme == KeyboardScheme.CANTONESE_NINE_KEY
-                    || selectedScheme == KeyboardScheme.CANTONESE_SHUANGPIN ? InputSchemeTraits.CANTONESE
-                : selectedScheme == KeyboardScheme.ZHUYIN
-                    || selectedScheme == KeyboardScheme.ZHUYIN_NINE_KEY ? InputSchemeTraits.ZHUYIN
-                : selectedScheme == KeyboardScheme.VIETNAMESE ? InputSchemeTraits.VIETNAMESE
-                : selectedScheme == KeyboardScheme.TIBETAN ? InputSchemeTraits.TIBETAN
-                : selectedScheme == KeyboardScheme.STROKE ? InputSchemeTraits.STROKE : -1)
+            ? InputSchemeTraits.fromEngineScheme(selectedScheme.engineScheme(edition))
             : InputViewValuePolicy.scheme(view, -1);
     }
 

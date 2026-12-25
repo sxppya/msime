@@ -41,6 +41,20 @@ public final class InputSchemeTraitsSmoke {
             "dedicated English disables the scheme gate");
         check(!InputSchemeTraits.active(3, InputSchemeTraits.KOREAN, false),
             "a different scheme is inactive");
+        // 会话视图还没到时按选中方案的 Engine 方案名推断方案号，全拼/双拼/五笔不能落到 -1。
+        check(InputSchemeTraits.fromEngineScheme("quanpin") == InputSchemeTraits.QUANPIN
+            && InputSchemeTraits.fromEngineScheme("shuangpin") == InputSchemeTraits.SHUANGPIN
+            && InputSchemeTraits.fromEngineScheme("wubi") == InputSchemeTraits.WUBI
+            && InputSchemeTraits.fromEngineScheme("japanese") == InputSchemeTraits.JAPANESE
+            && InputSchemeTraits.fromEngineScheme("korean") == InputSchemeTraits.KOREAN
+            && InputSchemeTraits.fromEngineScheme("cantonese") == InputSchemeTraits.CANTONESE
+            && InputSchemeTraits.fromEngineScheme("zhuyin") == InputSchemeTraits.ZHUYIN
+            && InputSchemeTraits.fromEngineScheme("vietnamese") == InputSchemeTraits.VIETNAMESE
+            && InputSchemeTraits.fromEngineScheme("tibetan") == InputSchemeTraits.TIBETAN
+            && InputSchemeTraits.fromEngineScheme("stroke") == InputSchemeTraits.STROKE
+            && InputSchemeTraits.fromEngineScheme("unknown") == -1
+            && InputSchemeTraits.fromEngineScheme(null) == -1,
+            "engine scheme names map to the shared ordinals");
         System.out.println("Android scheme traits: ordinals and the Engine predicate table passed");
     }
 }

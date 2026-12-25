@@ -20,6 +20,24 @@ public final class InputSchemeTraits {
 
     private InputSchemeTraits() {}
 
+    /** 偏好里 Engine 方案名对应的方案号；不认识的名字返回 -1。会话视图还没到时，宿主按选中的键盘方案推断方案号走这里。 */
+    public static int fromEngineScheme(String engineScheme) {
+        if (engineScheme == null) return -1;
+        return switch (engineScheme) {
+            case "quanpin" -> QUANPIN;
+            case "shuangpin" -> SHUANGPIN;
+            case "wubi" -> WUBI;
+            case "japanese" -> JAPANESE;
+            case "korean" -> KOREAN;
+            case "cantonese" -> CANTONESE;
+            case "zhuyin" -> ZHUYIN;
+            case "vietnamese" -> VIETNAMESE;
+            case "tibetan" -> TIBETAN;
+            case "stroke" -> STROKE;
+            default -> -1;
+        };
+    }
+
     /** Whether the expected Engine scheme owns key input outside dedicated English mode. */
     public static boolean active(int scheme, int expectedScheme, boolean dedicatedEnglish) {
         return scheme == expectedScheme && !dedicatedEnglish;
