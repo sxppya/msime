@@ -29,12 +29,16 @@ import app.msime.android.NumberPolicy;
 
 import app.msime.android.LayoutPolicy;
 
+import android.Manifest;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import app.msime.android.AndroidLocalSettings;
 import app.msime.android.DrawablePolicy;
@@ -79,6 +83,20 @@ import org.json.JSONObject;
 public class KeyboardOptionsPage extends ReloadingDetailPage {
     private final ClipboardExportActions clipboardExport = new ClipboardExportActions(this, this::reload);
     private boolean clipboardDeleteAuthenticationPending;
+    /** 短信验证码自动复制开关行；申请权限期间先保持关，授权后才打开并落盘。 */
+    @Nullable private GroupCard.Row smsCodeAutoCopyRow;
+    private final ActivityResultLauncher<String> smsPermission = registerForActivityResult(
+        new ActivityResultContracts.RequestPermission(), granted -> {
+            if (granted) {
+                saveLocalSetting(AndroidLocalSettings.SMS_CODE_AUTO_COPY, true);
+                if (smsCodeAutoCopyRow != null) smsCodeAutoCopyRow.setChecked(true);
+            } else {
+                if (smsCodeAutoCopyRow != null) smsCodeAutoCopyRow.setChecked(false);
+                Context context = getContext();
+                if (context != null)
+                    MsToast.show(context, "没有短信权限，未开启验证码自动复制");
+            }
+        });
 
     @Override public void onCreate(@Nullable android.os.Bundle saved) {
         super.onCreate(saved);
@@ -531,6 +549,14 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             settings.bool(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE),
             checked -> saveLocalSetting(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE, checked))
             .help(UiText.label("隐藏分类入口和记录上的分类名，已有分类仍可在设置中管理"));
+        // 短信验证码自动复制默认关；权限被系统收回时开关按关显示，重新打开会再次申请。
+        boolean smsCodeAutoCopy = settings.bool(AndroidLocalSettings.SMS_CODE_AUTO_COPY)
+            && requireContext().checkSelfPermission(Manifest.permission.RECEIVE_SMS)
+                == PackageManager.PERMISSION_GRANTED;
+        smsCodeAutoCopyRow = clipboard.toggle(UiText.label("短信验证码自动复制"), null,
+            smsCodeAutoCopy,
+            checked -> requestSmsCodeAutoCopy(smsCodeAutoCopyRow, checked))
+            .help(UiText.label("收到含验证码的短信时，只把验证码复制到剪贴板，可直接粘贴；短信原文不保存，验证码不进剪贴板历史。打开时需要短信权限"));
         clipboard.nav(UiText.label("剪贴板分类"), null, "管理",
             () -> SettingsNavigator.open(requireContext(), PageId.CLIPBOARD_CATEGORIES, null)).help(UiText.label("自定义分类名称，在键盘中手动移动记录"));
         int historyLimit = ClipboardHistoryPolicy.limit(preferences);
@@ -570,6 +596,22 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             row.setEnabled(true);
             MsToast.show(requireContext(), "这台设备没有可用的系统认证，请先设置指纹、图案或密码");
         }
+    }
+
+    /** 打开短信验证码自动复制时先申请短信权限：没授权前开关保持关、也不落盘，拒绝就提示一句；关闭直接落盘。 */
+    private void requestSmsCodeAutoCopy(GroupCard.Row row, boolean checked) {
+        if (!checked) {
+            saveLocalSetting(AndroidLocalSettings.SMS_CODE_AUTO_COPY, false);
+            return;
+        }
+        if (requireContext().checkSelfPermission(Manifest.permission.RECEIVE_SMS)
+                == PackageManager.PERMISSION_GRANTED) {
+            saveLocalSetting(AndroidLocalSettings.SMS_CODE_AUTO_COPY, true);
+            return;
+        }
+        smsCodeAutoCopyRow = row;
+        if (row != null) row.setChecked(false);
+        smsPermission.launch(Manifest.permission.RECEIVE_SMS);
     }
 
     /** 工具栏按钮独立控制，不改变长按空格语音；两入口可同时使用。 */

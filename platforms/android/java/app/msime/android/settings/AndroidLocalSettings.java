@@ -105,6 +105,8 @@ public final class AndroidLocalSettings {
     public static final String CLIPBOARD_UNDO_SECONDS = "platform.android.clipboard_undo_seconds";
     public static final String CLIPBOARD_UNDO_ENABLED = "platform.android.clipboard_undo_enabled";
     public static final String CLIPBOARD_CATEGORIES_VISIBLE = "platform.android.clipboard_categories_visible";
+    /** 短信验证码自动复制到剪贴板（{@code SmsVerificationCodeReceiver}），默认关；打开时才申请 `RECEIVE_SMS` 权限，只在本机。 */
+    public static final String SMS_CODE_AUTO_COPY = "platform.android.sms_code_auto_copy";
     /** 单条或多选删除剪贴板记录前是否要求系统认证（#10408）；访客模式下始终要求认证。只在本机，默认关。 */
     public static final String CLIPBOARD_DELETE_AUTHENTICATION = "platform.android.clipboard_delete_authentication";
     /** 「复制后自动显示快捷键」（#10079）：最近复制那一行在预览右边多一个分词或分类快捷键，默认开，好让用户知道有这个功能；最近复制不显示时它也不显示。只在本机。 */
@@ -307,6 +309,7 @@ public final class AndroidLocalSettings {
         bool(CLIPBOARD_SUGGESTION, true, false);
         bool(CLIPBOARD_UNDO_ENABLED, true, false);
         bool(CLIPBOARD_CATEGORIES_VISIBLE, true, false);
+        bool(SMS_CODE_AUTO_COPY, false, false);
         integer(CLIPBOARD_UNDO_SECONDS, ClipboardUndoPolicy.DEFAULT_SECONDS, false,
             ClipboardUndoPolicy.MIN_SECONDS, ClipboardUndoPolicy.MAX_SECONDS, 1);
         bool(CLIPBOARD_DELETE_AUTHENTICATION, false, false);
