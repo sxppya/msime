@@ -2269,14 +2269,18 @@ final class ImePanels {
                     ? ImeStyler.fade(s.skin.keyForeground(), .55)
                     : Color.parseColor(s.skin.keyForeground()));
                 ViewPolicy.setBackground(searchBox, DrawablePolicy.outlined(
-                    Color.parseColor(s.skin.keyBackground()), s.pixels(16),
+                    Color.parseColor(s.skin.keyBackground()),
+                    s.pixels(CLIPBOARD_SEARCH_BOX_HEIGHT_DP / 2),
                     DimensionPolicy.atLeastOnePixel(s, 1),
                     ImeStyler.fade(s.skin.keyForeground(), .25)));
                 searchBox.setContentDescription(emptyQuery
                     ? "搜索剪贴板历史，输入关键字实时过滤"
                     : "正在搜索“" + clipboardSearchQuery + "”，共 " + (count == null ? 0 : count)
                         + " 条，点记录直接插入");
-                LinearLayout.LayoutParams boxParams = LayoutPolicy.weightedMatchParentParams(1);
+                // 顶行套在横向滚动里按内容量高，MATCH_PARENT 会塌回文字高，
+                // 框本身必须写死加高后的高度，真机上才看得出加倍。
+                LinearLayout.LayoutParams boxParams = LayoutPolicy.weightedHeightPxParams(
+                    s.pixels(CLIPBOARD_SEARCH_BOX_HEIGHT_DP), 1);
                 boxParams.setMarginEnd(s.pixels(6));
                 header.addView(searchBox, boxParams);
             } else {
@@ -2351,7 +2355,13 @@ final class ImePanels {
             ViewPolicy.setEnabled(remove, !clipboardSelectedTexts.isEmpty());
         } else if (clipboardSearchActive) {
             // 搜索框右边只有「取消」退出搜索；删关键字用键盘退格，不再放「清除」。
-            clipboardAction(header, "取消", () -> exitClipboardSearch(true));
+            // 与搜索框同高写死，文字垂直居中，不贴顶行上沿。
+            Button cancelSearch = clipboardAction(header, "取消",
+                () -> exitClipboardSearch(true));
+            LinearLayout.LayoutParams cancelParams =
+                (LinearLayout.LayoutParams) cancelSearch.getLayoutParams();
+            cancelParams.height = s.pixels(CLIPBOARD_SEARCH_BOX_HEIGHT_DP);
+            cancelSearch.setLayoutParams(cancelParams);
         } else {
             // 顶行只留常用的搜索和多选，用得少的分类、导出、清空收进最右边的「更多」，常见宽度下一行放得下、不用横滑（#10037）。删除后的「撤销」不在顶行，浮在面板右下角（#10073，`updateClipboardUndo`）。
             if (passwordPaste) {
