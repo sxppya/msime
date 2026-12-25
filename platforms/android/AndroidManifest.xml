@@ -7,8 +7,6 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- 短信验证码自动复制：开关默认关闭，打开时才申请；只提取验证码复制到剪贴板，不保存短信。 -->
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- 关于页「检查更新」下载安装包后交给系统安装器。 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 自动更新下载好安装包后发一条通知，点了交给系统安装器；开关默认关闭，打开时才请求这项权限。 -->
@@ -58,12 +56,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <!-- 短信验证码自动复制：SMS_RECEIVED 是系统保护广播，只有系统能发；开关与权限在接收器里每次复查。 -->
-        <receiver android:name="app.msime.android.SmsVerificationCodeReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
         <!-- 自动更新：每天一次检查、下载并核对更新，只在用户打开「自动更新」后排程。 -->
         <service android:name="app.msime.android.home.UpdateJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- 「增强」开着、逐键重排模型没装时，在不按流量计费的网络上替用户在后台下载（rerank-model-small 资源包）。跑在主进程：输入法进程只排任务，从不联网。 -->
