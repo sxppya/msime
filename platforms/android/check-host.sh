@@ -979,7 +979,15 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || ! rg -q 'clipboardSearchCursorBlink' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
-  || ! rg -q 'CLIPBOARD_SEARCH_CURSOR_BLINK_MS = 1000' \
+  || ! rg -q 'CLIPBOARD_SEARCH_CURSOR_BLINK_MS = 250' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 'clipboardSearchCursorBlinkRunning' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 's\.main\.postDelayed\(clipboardSearchCursorBlink' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || ! rg -q 's\.main\.removeCallbacks\(clipboardSearchCursorBlink\)' \
+    "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
+  || rg -q '(searchBox|clipboardSearchBox)\.(postDelayed|removeCallbacks)\((ImePanels\.this\.)?clipboardSearchCursorBlink' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || rg -q 'HOLD_NEWLINE|HOLD_TRANSLATION' \
     "$repo_root/platforms/android/java/app/msime/android/keyboard/KeyFaceSpecs.java" \

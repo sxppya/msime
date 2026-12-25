@@ -1763,19 +1763,44 @@ final class ImePanels {
     private String clipboardSearchQuery = "";
     /** 回车（搜索键）后列表区展开到更高，方便翻结果；再打字或退出搜索时收回。 */
     private boolean clipboardSearchExpanded;
-    /** 当前画着的搜索框（每次重画换新）与它的光标闪烁状态；退出搜索/重画时停掉旧框的定时器。 */
+    /** 当前画着的搜索框（每次重画换新）与它的光标闪烁状态；闪烁只走服务主 Handler 的一条链。 */
     private TextView clipboardSearchBox;
     private Integer clipboardSearchCount;
     private boolean clipboardSearchCursorOn = true;
-    /** 光标每秒亮灭切换一次（亮 1 秒、灭 1 秒），真机反馈 530ms 太快。 */
-    private static final int CLIPBOARD_SEARCH_CURSOR_BLINK_MS = 1000;
-    private final Runnable clipboardSearchCursorBlink = () -> {
-        if (!clipboardSearchActive || clipboardSearchBox == null
-                || !clipboardSearchBox.isAttachedToWindow()) return;
+    private boolean clipboardSearchCursorBlinkRunning;
+    /** 光标一秒闪两次：亮 250ms、灭 250ms，空查询/输入中/删空后统一。 */
+    private static final int CLIPBOARD_SEARCH_CURSOR_BLINK_MS = 250;
+    // 不用搜索框 View 的 postDelayed/removeCallbacks：View 未 attach 时回调进 RunQueue、
+    // attach 后转 Handler，框被重画换下 detach 后 removeCallbacks 只清 RunQueue，
+    // 已转到 Handler 的旧回调清不掉，触发后又按字段重挂到新框上，多条链叠加越闪越快
+    // （真机：输入再删空后光标明显变快）。主 Handler 上 removeCallbacks 恒有效，
+    // 配合 running 标志保证全局只有一条闪烁链，重画只换框不新增定时器。
+    private final Runnable clipboardSearchCursorBlink = this::blinkClipboardSearchCursor;
+
+    private void blinkClipboardSearchCursor() {
+        if (!clipboardSearchActive || clipboardSearchBox == null) {
+            clipboardSearchCursorBlinkRunning = false;
+            return;
+        }
         clipboardSearchCursorOn = !clipboardSearchCursorOn;
         clipboardSearchBox.setText(clipboardSearchBoxText());
-        clipboardSearchBox.postDelayed(ImePanels.this.clipboardSearchCursorBlink, CLIPBOARD_SEARCH_CURSOR_BLINK_MS);
-    };
+        s.main.postDelayed(clipboardSearchCursorBlink, CLIPBOARD_SEARCH_CURSOR_BLINK_MS);
+    }
+
+    /** 启动闪烁链（已在跑就不重复挂）；重画换框时调用，链本身不随框生灭。 */
+    private void startClipboardSearchCursorBlink() {
+        if (clipboardSearchCursorBlinkRunning) return;
+        clipboardSearchCursorBlinkRunning = true;
+        s.main.postDelayed(clipboardSearchCursorBlink, CLIPBOARD_SEARCH_CURSOR_BLINK_MS);
+    }
+
+    /** 打字/退格只把相位重置为亮并顺延下一次切换，不新增定时器。 */
+    private void resetClipboardSearchCursorPhase() {
+        clipboardSearchCursorOn = true;
+        if (!clipboardSearchCursorBlinkRunning) return;
+        s.main.removeCallbacks(clipboardSearchCursorBlink);
+        s.main.postDelayed(clipboardSearchCursorBlink, CLIPBOARD_SEARCH_CURSOR_BLINK_MS);
+    }
     /** 上一次过滤的快照、查询和结果：无关重画不重复全量扫描大历史。 */
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheSnapshot;
     private String clipboardSearchCacheQuery;
@@ -1848,7 +1873,7 @@ final class ImePanels {
     void appendClipboardSearchQuery(String text) {
         if (!clipboardSearchActive || text == null || text.isEmpty()) return;
         clipboardSearchQuery += text;
-        clipboardSearchCursorOn = true;
+        resetClipboardSearchCursorPhase();
         clipboardSearchExpanded = false;
         applyClipboardSearchLayout();
         if (s.clipboardScroll != null) s.clipboardScroll.scrollTo(0, 0);
@@ -1862,17 +1887,16 @@ final class ImePanels {
         breaks.last();
         int start = breaks.previous();
         clipboardSearchQuery = start <= 0 ? "" : clipboardSearchQuery.substring(0, start);
-        clipboardSearchCursorOn = true;
+        resetClipboardSearchCursorPhase();
         renderClipboardHistory();
     }
 
 
-    /** 停掉搜索框光标闪烁并放开旧框引用，面板关闭/退出搜索/重画换框时调用，防定时器泄漏。 */
+    /** 停掉搜索框光标闪烁链并放开旧框引用，退出搜索/输入视图重建时调用，防定时器泄漏。 */
     private void stopClipboardSearchCursorBlink() {
-        if (clipboardSearchBox != null) {
-            clipboardSearchBox.removeCallbacks(clipboardSearchCursorBlink);
-            clipboardSearchBox = null;
-        }
+        s.main.removeCallbacks(clipboardSearchCursorBlink);
+        clipboardSearchCursorBlinkRunning = false;
+        clipboardSearchBox = null;
     }
 
     /**
@@ -2226,11 +2250,10 @@ final class ImePanels {
                 // 光标（空查询只有光标、无占位文字），右边「取消」在下面单独加。
                 // 框里只显示查询串，打字仍走键盘上屏改道。
                 boolean emptyQuery = clipboardSearchQuery.isEmpty();
-                stopClipboardSearchCursorBlink();
                 clipboardSearchCount = count;
                 TextView searchBox = ViewPolicy.textLabel(s, clipboardSearchBoxText(), 13);
                 clipboardSearchBox = searchBox;
-                searchBox.postDelayed(clipboardSearchCursorBlink, CLIPBOARD_SEARCH_CURSOR_BLINK_MS);
+                startClipboardSearchCursorBlink();
                 KeyboardTypographyPolicy.setKeyTextSize(searchBox, 13);
                 ViewPolicy.setMaxLinesEllipsized(searchBox, 1);
                 ViewPolicy.setCenteredVertically(searchBox);
