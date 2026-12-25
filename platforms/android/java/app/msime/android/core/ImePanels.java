@@ -1805,12 +1805,12 @@ final class ImePanels {
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheSnapshot;
     private String clipboardSearchCacheQuery;
     private java.util.List<ClipboardHistory.Item> clipboardSearchCacheItems;
-    /** 面板顶行高度；搜索框占满顶行，搜索时顶行加高一倍（32→64dp），框内文字垂直居中。 */
+    /** 面板顶行高度；搜索框与顶行同高（32dp，真机试过加倍到 64dp 太高，缩回一半），框内文字垂直居中。 */
     private static final int CLIPBOARD_HEADER_HEIGHT_DP = 32;
-    private static final int CLIPBOARD_SEARCH_BOX_HEIGHT_DP = CLIPBOARD_HEADER_HEIGHT_DP * 2;
-    /** 搜索时列表区（含加高后的搜索框行）的高度；比原来各多 32dp，列表区不缩水。进入时按键盘高度封顶，横屏不把按键挤没。 */
-    private static final int CLIPBOARD_SEARCH_HEIGHT_DP = 240;
-    private static final int CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 392;
+    private static final int CLIPBOARD_SEARCH_BOX_HEIGHT_DP = CLIPBOARD_HEADER_HEIGHT_DP;
+    /** 搜索时列表区（含搜索框行）的高度。进入时按键盘高度封顶，横屏不把按键挤没。 */
+    private static final int CLIPBOARD_SEARCH_HEIGHT_DP = 208;
+    private static final int CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 360;
 
     boolean clipboardSearchActive() {
         return clipboardSearchActive;
@@ -1946,7 +1946,7 @@ final class ImePanels {
                 height = Math.min(height, clipboardSearchExpanded
                     ? keyboardHeight : keyboardHeight * 3 / 5);
                 // 窗口向上长高不能把键盘挤出屏幕：占位区最多占屏幕扣掉键盘和
-                // 上方留给应用的一截（横屏尤其），至少留出加高后的搜索框加一行提示。
+                // 上方留给应用的一截（横屏尤其），至少留出搜索框加一行提示。
                 int screenHeight = s.pixels(
                     s.getResources().getConfiguration().screenHeightDp);
                 int room = screenHeight - keyboardHeight - s.pixels(48);
@@ -2145,7 +2145,7 @@ final class ImePanels {
         LayoutPolicy.setHorizontalPaddingDp(s.clipboardHeader, s, 8);
         LayoutPolicy.setSymmetricPaddingDp(s.clipboardPanel, s, 8, 8);
         ViewPolicy.show(s.clipboardHeader);
-        // 搜索时顶行就是加高一倍的搜索框行，列表从它底边开始，不被框盖住。
+        // 搜索时顶行就是搜索框行，列表从它底边开始，不被框盖住。
         int headerHeightDp = clipboardSearchActive
             ? CLIPBOARD_SEARCH_BOX_HEIGHT_DP : CLIPBOARD_HEADER_HEIGHT_DP;
         FrameLayout.LayoutParams scrollParams = (FrameLayout.LayoutParams) s.clipboardScroll.getLayoutParams();
@@ -2278,7 +2278,7 @@ final class ImePanels {
                     : "正在搜索“" + clipboardSearchQuery + "”，共 " + (count == null ? 0 : count)
                         + " 条，点记录直接插入");
                 // 顶行套在横向滚动里按内容量高，MATCH_PARENT 会塌回文字高，
-                // 框本身必须写死加高后的高度，真机上才看得出加倍。
+                // 框本身必须写死高度，否则真机上塌回文字高。
                 LinearLayout.LayoutParams boxParams = LayoutPolicy.weightedHeightPxParams(
                     s.pixels(CLIPBOARD_SEARCH_BOX_HEIGHT_DP), 1);
                 boxParams.setMarginEnd(s.pixels(6));

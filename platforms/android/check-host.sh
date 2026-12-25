@@ -997,11 +997,11 @@ if rg -q 'authenticateClipboard\("搜索"' <<< "$search_body" \
     "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
   || ! rg -q 'int keyboardHeight = surfaceHeight - spacerHeight;' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
-  || ! rg -q 'CLIPBOARD_SEARCH_BOX_HEIGHT_DP = CLIPBOARD_HEADER_HEIGHT_DP \* 2' \
+  || ! rg -q 'CLIPBOARD_SEARCH_BOX_HEIGHT_DP = CLIPBOARD_HEADER_HEIGHT_DP;' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
-  || ! rg -q 'CLIPBOARD_SEARCH_HEIGHT_DP = 240' \
+  || ! rg -q 'CLIPBOARD_SEARCH_HEIGHT_DP = 208' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
-  || ! rg -q 'CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 392' \
+  || ! rg -q 'CLIPBOARD_SEARCH_EXPANDED_HEIGHT_DP = 360' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java" \
   || ! rg -q 'scrollParams\.topMargin = s\.pixels\(headerHeightDp\);' \
     "$repo_root/platforms/android/java/app/msime/android/core/ImePanels.java"; then
